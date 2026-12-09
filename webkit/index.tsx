@@ -414,6 +414,11 @@ async function scan(): Promise<void> {
 					nodeState.delete(n);
 				}
 			}
+			// rebuild the history box too: it must drop the stale "≈ target" parts
+			// and fall back to the account's native currency
+			if (location.pathname.startsWith('/account/history/')) {
+				void buildHistorySummary();
+			}
 			return;
 		}
 
@@ -560,6 +565,7 @@ function markFreeTooltip(node: Text): void {
 
 const HISTORY_MARKER = 'mcc-history-summary';
 let lastHistoryRowCount = 0;
+let lastHistorySettingsSig = '';
 
 interface YearTotal {
 	year: string;
@@ -573,9 +579,10 @@ async function buildHistorySummary(): Promise<void> {
 	}
 	const rowCount = document.querySelectorAll('table.wallet_history_table tbody tr').length;
 	const existing = document.querySelector(`.${HISTORY_MARKER}`);
-	if (existing && rowCount === lastHistoryRowCount) {
+	if (existing && rowCount === lastHistoryRowCount && settingsSignature(getSettings()) === lastHistorySettingsSig) {
 		return; // nothing new since the last build
 	}
+	lastHistorySettingsSig = settingsSignature(getSettings());
 
 	const tables = document.querySelectorAll('table.wallet_history_table');
 	const trs = document.querySelectorAll('table.wallet_history_table tbody tr');
@@ -586,8 +593,9 @@ async function buildHistorySummary(): Promise<void> {
 	existing?.remove();
 
 	const settings = getSettings();
-	const totals = new Map<string, { total: number; currency: string }>();
-	let savedTotal = 0;
+	// year -> (currency -> total): a region change makes histories mix currencies
+	const totals = new Map<string, Map<string, number>>();
+	const savings = new Map<string, number>(); // currency -> saved on discounts
 
 	for (const tr of trs) {
 		const typeEl = tr.querySelector('.wht_type');
@@ -606,18 +614,15 @@ async function buildHistorySummary(): Promise<void> {
 		if (!parsed) {
 			continue;
 		}
-		const cur = totals.get(year);
-		if (cur && cur.currency === parsed.currency) {
-			cur.total += parsed.amount;
-		} else if (!cur) {
-			totals.set(year, { total: parsed.amount, currency: parsed.currency });
-		}
+		const byCur = totals.get(year) ?? new Map<string, number>();
+		byCur.set(parsed.currency, (byCur.get(parsed.currency) ?? 0) + parsed.amount);
+		totals.set(year, byCur);
 
 		// savings: strikethrough original price vs actually paid
 		const origText = (tr.querySelector('.wht_original_price')?.textContent ?? '').trim();
 		const orig = parsePrice(origText);
 		if (orig && orig.currency === parsed.currency && orig.amount > parsed.amount) {
-			savedTotal += orig.amount - parsed.amount;
+			savings.set(parsed.currency, (savings.get(parsed.currency) ?? 0) + (orig.amount - parsed.amount));
 		}
 	}
 
@@ -625,12 +630,36 @@ async function buildHistorySummary(): Promise<void> {
 		return;
 	}
 
-	const years: YearTotal[] = [...totals.entries()]
-		.map(([year, v]) => ({ year, amount: v.total, currency: v.currency }))
-		.sort((a, b) => a.year.localeCompare(b.year));
+	// The account's native currency: the newest transaction's currency
+	// (Steam renders history newest-first; a region change leaves old years in the old currency)
+	const yearKeys = [...totals.keys()].sort();
+	const nativeCurrency = [...totals.get(yearKeys[yearKeys.length - 1])!.keys()][0];
+
+	// fold foreign-currency amounts into the native one before summing
+	const fold = async (amount: number, from: string): Promise<number> => {
+		if (from === nativeCurrency) {
+			return amount;
+		}
+		const rate = await getRateCached(from, nativeCurrency);
+		return rate > 0 ? amount * rate : 0;
+	};
+
+	const years: YearTotal[] = [];
+	for (const year of yearKeys) {
+		let amount = 0;
+		for (const [cur, val] of totals.get(year)!) {
+			amount += await fold(val, cur);
+		}
+		years.push({ year, amount, currency: nativeCurrency });
+	}
+
+	let savedTotal = 0;
+	for (const [cur, val] of savings) {
+		savedTotal += await fold(val, cur);
+	}
 
 	const grand = years.reduce((acc, y) => acc + y.amount, 0);
-	const grandCurrency = years[0].currency;
+	const grandCurrency = nativeCurrency;
 
 	let grandConverted = '';
 	if (settings.enabled && grandCurrency !== settings.targetCurrency) {
@@ -686,14 +715,10 @@ async function buildHistorySummary(): Promise<void> {
 
 	const loadMoreBtn = document.createElement('button');
 	loadMoreBtn.type = 'button';
-	loadMoreBtn.textContent = t('↓ Загрузить ещё транзакции', '↓ Load more transactions');
-	loadMoreBtn.style.cssText =
-		'margin-top:12px;display:block;margin-left:auto;margin-right:auto;width:fit-content;padding:7px 18px;border-radius:999px;background:rgba(13,19,28,.7);color:#66c0f4;border:1px solid #2a475e;font-family:inherit;font-size:12.5px;font-weight:500;letter-spacing:-.01em;cursor:pointer;transition:background .12s ease,color .12s ease;-webkit-font-smoothing:antialiased;';
-	loadMoreBtn.addEventListener('mouseenter', () => (loadMoreBtn.style.background = '#2a475e'));
-	loadMoreBtn.addEventListener('mouseleave', () => (loadMoreBtn.style.background = 'rgba(13,19,28,.7)'));
-	loadMoreBtn.addEventListener('click', () => {
-		const before = document.querySelectorAll('table.wallet_history_table tbody tr').length;
-		const candidates = Array.from(document.querySelectorAll('a, button, div')).filter((el) => {
+
+	// Steam's own lazy-loader zone disappears once the full history is served
+	const hasSteamLoadMore = (): boolean =>
+		Array.from(document.querySelectorAll('a, button, div')).some((el) => {
 			const text = (el.textContent ?? '').trim();
 			return (
 				text.length < 60 &&
@@ -703,20 +728,79 @@ async function buildHistorySummary(): Promise<void> {
 				(el as HTMLElement).offsetParent !== null
 			);
 		});
-		console.log(
-			'[mcc] load-more clicking:',
-			JSON.stringify(candidates.map((el) => `${el.tagName}.${(el.className || '').toString().slice(0, 30)}`)),
-		);
-		for (const el of candidates) {
-			(el as HTMLElement).click();
-		}
-		loadMoreBtn.textContent = t('…загружаем', '…loading');
-		setTimeout(() => {
-			const after = document.querySelectorAll('table.wallet_history_table tbody tr').length;
-			console.log(`[mcc] load-more result: rows ${before} -> ${after}`);
-			loadMoreBtn.textContent = t('↓ Загрузить ещё транзакции', '↓ Load more transactions');
-		}, 2500);
-	});
+
+	const setButtonDone = (): void => {
+		loadMoreBtn.textContent = t('✓ Все транзакции загружены', '✓ All transactions loaded');
+		loadMoreBtn.disabled = true;
+		loadMoreBtn.style.cssText =
+			'margin-top:12px;display:block;margin-left:auto;margin-right:auto;width:fit-content;padding:7px 18px;border-radius:999px;background:transparent;color:#8f98a0;border:1px solid rgba(143,152,160,.35);font-family:inherit;font-size:12.5px;font-weight:500;letter-spacing:-.01em;cursor:default;opacity:.75;-webkit-font-smoothing:antialiased;';
+	};
+
+	if (!hasSteamLoadMore()) {
+		// history came fully rendered, no lazy-loader on the page
+		setButtonDone();
+	} else {
+		loadMoreBtn.textContent = t('↓ Загрузить ещё транзакции', '↓ Load more transactions');
+		loadMoreBtn.style.cssText =
+			'margin-top:12px;display:block;margin-left:auto;margin-right:auto;width:fit-content;padding:7px 18px;border-radius:999px;background:rgba(13,19,28,.7);color:#66c0f4;border:1px solid #2a475e;font-family:inherit;font-size:12.5px;font-weight:500;letter-spacing:-.01em;cursor:pointer;transition:background .12s ease,color .12s ease;-webkit-font-smoothing:antialiased;';
+		loadMoreBtn.addEventListener('mouseenter', () => (loadMoreBtn.style.background = '#2a475e'));
+		loadMoreBtn.addEventListener('mouseleave', () => (loadMoreBtn.style.background = 'rgba(13,19,28,.7)'));
+		loadMoreBtn.addEventListener('click', () => {
+			const candidates = Array.from(document.querySelectorAll('a, button, div')).filter((el) => {
+				const text = (el.textContent ?? '').trim();
+				return (
+					text.length < 60 &&
+					(/^загруз/i.test(text) || /^(load|show) more/i.test(text)) &&
+					el !== loadMoreBtn &&
+					!loadMoreBtn.contains(el) &&
+					(el as HTMLElement).offsetParent !== null
+				);
+			});
+			console.log(
+				'[mcc] load-more clicking:',
+				JSON.stringify(candidates.map((el) => `${el.tagName}.${(el.className || '').toString().slice(0, 30)}`)),
+			);
+			for (const el of candidates) {
+				(el as HTMLElement).click();
+			}
+			// Poll until Steam's loader settles. The loader zone (DIV.load_more_history_area)
+			// can STAY in the DOM after the last batch — so "loader alive" alone is not
+			// a reliable end signal. The real end: rows stopped growing while the loader
+			// is still there (clicking it no longer fetches anything).
+			loadMoreBtn.textContent = t('…загружаем', '…loading');
+			let polls = 0;
+			let lastRowCount = -1;
+			let stableCount = 0;
+			const poll = (): void => {
+				if (!loadMoreBtn.isConnected) {
+					return; // summary got rebuilt, a fresh button took over
+				}
+				const rowCount = document.querySelectorAll('table.wallet_history_table tbody tr').length;
+				const loaderAlive = hasSteamLoadMore();
+				if (rowCount === lastRowCount) {
+					stableCount++;
+				} else {
+					stableCount = 0;
+				}
+				lastRowCount = rowCount;
+				console.log(
+					`[mcc] load-more poll: rows ${rowCount}, loader alive: ${loaderAlive}, stable ${stableCount}`,
+				);
+				// end: loader gone, OR rows unchanged across 3 consecutive polls
+				if (!loaderAlive || stableCount >= 3 || polls >= 20) {
+					if (!loaderAlive || stableCount >= 3) {
+						setButtonDone();
+					} else {
+						loadMoreBtn.textContent = t('↓ Загрузить ещё транзакции', '↓ Load more transactions');
+					}
+					return;
+				}
+				polls++;
+				setTimeout(poll, 1000);
+			};
+			setTimeout(poll, 1500);
+		});
+	}
 
 	const chart = document.createElement('div');
 	chart.style.cssText =

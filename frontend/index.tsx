@@ -68,9 +68,9 @@ function parseNum(raw: string): number | null {
 	return isFinite(n) && n > 0 ? n : null;
 }
 
-function parseBalance(raw: string): { amount: number; currency: string } | null {
+function parseBalance(raw: string): { amount: number; currency: string; symbol: string } | null {
 	const text = raw.replace(/[\u00A0\u202F\u2009]/g, ' ').trim();
-	if (!text || text.length > 30) {
+	if (!text || text.length > 80) {
 		return null;
 	}
 	for (const sym of SYMBOL_KEYS) {
@@ -83,10 +83,37 @@ function parseBalance(raw: string): { amount: number; currency: string } | null 
 			if (amount === null) {
 				return null;
 			}
-			return { amount, currency: SYMBOL_TO_CODE[sym] };
+			return { amount, currency: SYMBOL_TO_CODE[sym], symbol: sym };
 		}
 	}
 	return null;
+}
+
+function escapeRegExp(s: string): string {
+	return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Convert every amount in the wallet string, not just the first one:
+ * "456,93₸ (на удержании: 3 190,00₸)" → both values get the conversion,
+ * the label keeps Steam's original wording.
+ */
+function convertWalletAmounts(
+	text: string,
+	symbol: string,
+	isPrefix: boolean,
+	convert: (n: number, match: string) => string,
+): string {
+	// number = leading digits, then groups of separator+digits ("456,93", "3 190,00", "$30.00")
+	// always ends in a digit so it can't swallow the space after the amount
+	const NUM = '(\\d+(?:[\\s.,]\\d+)*)';
+	const re = isPrefix
+		? new RegExp(`${escapeRegExp(symbol)}\\s*${NUM}`, 'g')
+		: new RegExp(`${NUM}\\s*${escapeRegExp(symbol)}`, 'g');
+	return text.replace(re, (match: string, numStr: string) => {
+		const n = parseNum(numStr);
+		return n === null ? match : convert(n, match);
+	});
 }
 
 function formatConverted(amount: number, currencyCode: string): string {
@@ -145,7 +172,11 @@ async function applyBalance(original: string, settings: Settings): Promise<void>
 	if (!rate) {
 		return;
 	}
-	const converted = formatConverted(parsed.amount * rate, settings.targetCurrency);
+	// symbol position follows the SOURCE currency ("456,93₸" vs "$4.56")
+	const isPrefix = CURRENCY_BY_CODE[parsed.currency]?.prefix ?? false;
+	const converted = convertWalletAmounts(original, parsed.symbol, isPrefix, (n) =>
+		formatConverted(n * rate, settings.targetCurrency),
+	);
 	const applied = settings.displayMode === 'replace' ? converted : `${original} ≈ ${converted}`;
 	await evalInMain(
 		`(function(){var e=document.querySelector('.WalletBalance');if(e){e.textContent=${JSON.stringify(applied)}}})()`,

@@ -1104,7 +1104,18 @@ async function checkForUpdate(statusEl: HTMLElement): Promise<void> {
 	statusEl.classList.remove('mcc-upd');
 	try {
 		const tag = await checkUpdatesRpc();
-		const latest = (tag ?? '').replace(/^v/, '');
+		// Millennium IPC may deliver the Lua string as a JSON-encoded literal ('"v1.3.1"')
+		// or with wrapping quotes — unwrap before comparing
+		let raw = typeof tag === 'string' ? tag : '';
+		try {
+			const parsed = JSON.parse(raw);
+			if (typeof parsed === 'string') {
+				raw = parsed;
+			}
+		} catch {
+			/* not a JSON literal — use as is */
+		}
+		const latest = raw.trim().replace(/^"|^v/i, '').replace(/"$/, '');
 		if (latest && versionToNum(latest) > versionToNum(MCC_VERSION)) {
 			statusEl.textContent = t(`доступна v${latest} — обновить →`, `v${latest} available — Update →`);
 			statusEl.classList.add('mcc-upd');
@@ -1124,12 +1135,22 @@ async function runSelfUpdate(statusEl: HTMLElement, latest: string): Promise<voi
 	statusEl.textContent = t('…скачиваем обновление', '…downloading update');
 	try {
 		const result = await selfUpdateRpc();
-		if (typeof result === 'string' && result.startsWith('ok')) {
+		// unwrap possible JSON-encoded literal, same as checkForUpdate
+		let res = typeof result === 'string' ? result : '';
+		try {
+			const parsed = JSON.parse(res);
+			if (typeof parsed === 'string') {
+				res = parsed;
+			}
+		} catch {
+			/* not a JSON literal — use as is */
+		}
+		if (res.startsWith('ok')) {
 			statusEl.textContent = t('✓ обновлено! перезапусти Steam', '✓ updated! restart Steam');
 			statusEl.classList.remove('mcc-upd');
 			statusEl.classList.add('mcc-done');
 		} else {
-			statusEl.textContent = t('ошибка: ' + String(result), 'error: ' + String(result));
+			statusEl.textContent = t('ошибка: ' + String(res), 'error: ' + String(res));
 		}
 	} catch (e) {
 		statusEl.textContent = t('ошибка обновления', 'Update failed');

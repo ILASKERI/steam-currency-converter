@@ -158,18 +158,25 @@ end
 --- Check GitHub for the latest release tag (CSP blocks webkit fetches).
 ---@return string latest version tag, empty string on failure
 function check_updates()
-	local res = http.get("https://api.github.com/repos/ILASKERI/steam-currency-converter/releases/latest", {
+	local res, err = http.get("https://api.github.com/repos/ILASKERI/steam-currency-converter/releases/latest", {
 		headers = { ["Accept"] = "application/vnd.github+json" },
 		timeout = 10,
 		user_agent = "steam-currency-converter-plugin",
 	})
-	if not res or res.status ~= 200 then
+	if not res then
+		logger:error("check_updates: request failed: " .. tostring(err))
+		return ""
+	end
+	if res.status ~= 200 then
+		logger:error("check_updates: status " .. tostring(res.status) .. " body: " .. tostring(res.body):sub(1, 200))
 		return ""
 	end
 	local ok, data = pcall(json.decode, res.body)
 	if not ok or type(data) ~= "table" or type(data.tag_name) ~= "string" then
+		logger:error("check_updates: bad JSON: " .. tostring(res.body):sub(1, 200))
 		return ""
 	end
+	logger:info("check_updates: latest = " .. tostring(data.tag_name))
 	return data.tag_name
 end
 
@@ -182,10 +189,22 @@ local UPDATE_FILES = {
 }
 
 local function find_plugin_base()
-	local candidates = { ".", fs.current_path() }
+	-- Millennium 3.7.0+: the backend CWD no longer points at the plugin dir,
+	-- use the backend's own file path instead (utils.get_backend_path is the API extendium uses)
+	local candidates = {}
+	local ok_backend, backend_path = pcall(function()
+		return utils.get_backend_path()
+	end)
+	if ok_backend and backend_path then
+		candidates[#candidates + 1] = fs.parent_path(fs.parent_path(tostring(backend_path)))
+		candidates[#candidates + 1] = fs.parent_path(tostring(backend_path))
+	end
+	candidates[#candidates + 1] = "."
+	candidates[#candidates + 1] = fs.current_path()
 	for _, cand in ipairs(candidates) do
 		if cand and fs.exists(fs.join(cand, "plugin.json")) then
 			return fs.absolute(cand)
+		
 		end
 	end
 	return nil

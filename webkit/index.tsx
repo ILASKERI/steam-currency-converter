@@ -233,7 +233,8 @@ function isSkippedNode(node: Text): boolean {
 	if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'TEXTAREA' || tag === 'INPUT') {
 		return true;
 	}
-	if (parent.closest(`.${CONVERTED_CLASS}`)) {
+	// the history summary formats its own sums
+	if (parent.closest(`.${CONVERTED_CLASS}, .${HISTORY_MARKER}`)) {
 		return true;
 	}
 	return false;
@@ -569,9 +570,73 @@ let lastHistorySettingsSig = '';
 // once ALL transactions are loaded, the loader is gone for good on this page —
 // remember it so a settings-triggered rebuild doesn't resurrect the button
 let historyFullyLoaded = false;
-// last parsed history data (used by external refreshes; kept in sync with the box)
-let historyData: HistoryData | null = null;
-void historyData;
+// the one and only "load everything" button of this page. The summary is rebuilt as
+// rows arrive and re-attaches it, so its icon keeps its DOM nodes and can animate.
+let loadBtn: HTMLButtonElement | null = null;
+// what the icon is showing right now. Module level, like the button: the summary is
+// rebuilt while loading and right when it ends, and must not replay or undo a transition.
+let iconState: 'arrow' | 'arc' | 'morph' | 'tick' = 'arrow';
+// "load everything" in progress on this page. Module level on purpose: the summary
+// (and with it the button) is rebuilt as rows arrive, the loop must outlive it.
+let loadLoop: { timer: number; lastRowCount: number; idleSteps: number } | null = null;
+
+/** Steam's own "load more" button while it's actually on screen. Steam keeps
+ *  #load_more_button in the DOM forever and hides it with display:none, both while
+ *  a batch is loading and once the history is over */
+function findSteamLoader(): HTMLElement | null {
+	const btn = document.getElementById('load_more_button');
+	return btn && btn.offsetParent !== null ? btn : null;
+}
+
+function historyRowCount(): number {
+	return document.querySelectorAll('table.wallet_history_table tbody tr').length;
+}
+
+function stopLoadLoop(): void {
+	if (loadLoop) {
+		clearTimeout(loadLoop.timer);
+		loadLoop = null;
+	}
+	// the loop is over for a reason other than "everything arrived": whatever the icon
+	// was doing is stale now (left the page, table changed). The next summary build finds
+	// it idle and shows the arrow.
+	iconState = 'arrow';
+}
+
+/** Click Steam's "load more" until the history is over: Steam's button stays hidden
+ *  AND the rows stop growing. Hidden alone means nothing — Steam hides it while a
+ *  batch is in flight too — so only a long silence with no new rows counts. */
+function tickLoadLoop(): void {
+	const loop = loadLoop;
+	if (!loop) {
+		return;
+	}
+	if (!location.pathname.startsWith('/account/history/') || !historyRowCount()) {
+		// left the page, or the table is gone. Only stop here: the icon helpers belong to
+		// the summary, and its next build restores the button (no loop, no flag -> idle).
+		stopLoadLoop();
+		historyFullyLoaded = false;
+		return;
+	}
+	const rowCount = historyRowCount();
+	const grew = rowCount !== loop.lastRowCount;
+	loop.lastRowCount = rowCount;
+	const loader = findSteamLoader();
+	if (loader) {
+		loader.click();
+		loop.idleSteps = 0;
+	} else {
+		loop.idleSteps = grew ? 0 : loop.idleSteps + 1;
+	}
+	if (loop.idleSteps >= 15) {
+		stopLoadLoop();
+		iconState = 'arc'; // the load ended by finishing: let the summary play the finale
+		historyFullyLoaded = true;
+		scheduleScan(); // rebuild the summary so the button shows the finished state
+		return;
+	}
+	loop.timer = window.setTimeout(tickLoadLoop, 1000);
+}
 
 /** synchronous rate lookup (returns 0 if not cached) */
 function rateCacheGet(from: string, to: string): number {
@@ -581,14 +646,31 @@ function rateCacheGet(from: string, to: string): number {
 	return rateCache.get(`${from}->${to}`) ?? 0;
 }
 
-/** categorize a transaction row by its Steam type cell */
+/** "3 транзакции / 11 лет" — Russian picks the ending, English just adds an s */
+function plural(n: number, ru: string[], en: string[]): string {
+	if (detectSteamLanguage() !== 'russian') {
+		return en[n === 1 ? 0 : 1];
+	}
+	const n10 = n % 10;
+	const n100 = n % 100;
+	if (n10 === 1 && n100 !== 11) {
+		return ru[0];
+	}
+	if (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) {
+		return ru[1];
+	}
+	return ru[2];
+}
+
+/** categorize a transaction row by the first line of its Steam type cell */
 function categorize(type: string): string {
 	const s = type.toLowerCase();
-	if (/purchase|покупк/.test(s) && /gift|подар/.test(s)) {
+	// most specific first: "gift purchase" and "in-game purchase" also contain "purchase"
+	if (/gift|подар/.test(s)) {
 		return 'gifts';
 	}
-	if (/market|рынок|торгов/.test(s)) {
-		return 'market';
+	if (/in-game|внутриигр/.test(s)) {
+		return 'ingame';
 	}
 	if (/purchase|покупк/.test(s)) {
 		return 'purchases';
@@ -602,7 +684,7 @@ function categorize(type: string): string {
 const CATEGORY_LABELS: Record<string, { ru: string; en: string }> = {
 	purchases: { ru: 'Игры и DLC', en: 'Games & DLC' },
 	gifts: { ru: 'Подарки', en: 'Gifts' },
-	market: { ru: 'Торговая площадка', en: 'Market' },
+	ingame: { ru: 'Внутриигровые покупки', en: 'In-game purchases' },
 	refunds: { ru: 'Возвраты', en: 'Refunds' },
 	other: { ru: 'Прочее', en: 'Other' },
 };
@@ -610,31 +692,34 @@ const CATEGORY_LABELS: Record<string, { ru: string; en: string }> = {
 const CATEGORY_COLORS: Record<string, string> = {
 	purchases: '#66c0f4',
 	gifts: '#ff751a',
-	market: '#a3d977',
+	ingame: '#ffcf70',
 	refunds: '#8f98a0',
 	other: '#7c8ea3',
 };
-
-interface HistoryData {
-	years: Map<string, Map<string, number>>;
-	nativeCurrency: string;
-}
 
 async function buildHistorySummary(): Promise<void> {
 	if (!location.pathname.startsWith('/account/history/')) {
 		return;
 	}
 	const rowCount = document.querySelectorAll('table.wallet_history_table tbody tr').length;
-	// Steam re-rendered a shorter table (new visit / filter change): the "fully loaded"
-	// state is stale, let the button be live again
+	// Steam re-rendered a different table (new visit / filter change): a load loop left
+	// over from the previous one is chasing rows that are no longer there
+	if (loadLoop && rowCount < loadLoop.lastRowCount) {
+		stopLoadLoop();
+	}
+	// the "fully loaded" state is stale too, let the button be live again
+	// (the button itself is put back to idle by the dispatch at the end of this build)
 	if (historyFullyLoaded && rowCount < lastHistoryRowCount) {
 		historyFullyLoaded = false;
 	}
 	const existing = document.querySelector(`.${HISTORY_MARKER}`);
-	if (existing && rowCount === lastHistoryRowCount && settingsSignature(getSettings()) === lastHistorySettingsSig) {
+	// the load state is part of the signature: when "load everything" ends the rows and
+	// the settings are the same, but the button still has to switch to its finished look
+	const sig = `${settingsSignature(getSettings())}|${loadLoop ? 'loading' : historyFullyLoaded ? 'done' : 'idle'}`;
+	if (existing && rowCount === lastHistoryRowCount && sig === lastHistorySettingsSig) {
 		return; // nothing new since the last build
 	}
-	lastHistorySettingsSig = settingsSignature(getSettings());
+	lastHistorySettingsSig = sig;
 
 	const tables = document.querySelectorAll('table.wallet_history_table');
 	const trs = document.querySelectorAll('table.wallet_history_table tbody tr');
@@ -647,8 +732,9 @@ async function buildHistorySummary(): Promise<void> {
 	const settings = getSettings();
 	// year -> category -> currency -> raw amount. Folded into native currency later.
 	const yearCatCur = new Map<string, Map<string, Map<string, number>>>();
-	const savingsByCur = new Map<string, number>();
 	const yearSavingsByCur = new Map<string, Map<string, number>>();
+	const txCount = new Map<string, number>(); // year -> transaction count
+	let totalTxCount = 0;
 
 	for (const tr of trs) {
 		const typeEl = tr.querySelector('.wht_type');
@@ -674,12 +760,13 @@ async function buildHistorySummary(): Promise<void> {
 		curMap.set(parsed.currency, (curMap.get(parsed.currency) ?? 0) + parsed.amount);
 		catMap.set(cat, curMap);
 		yearCatCur.set(year, catMap);
+		txCount.set(year, (txCount.get(year) ?? 0) + 1);
+		totalTxCount++;
 
 		// savings: strikethrough original price vs actually paid
 		const origText = (tr.querySelector('.wht_original_price')?.textContent ?? '').trim();
 		const orig = parsePrice(origText);
 		if (orig && orig.currency === parsed.currency && orig.amount > parsed.amount) {
-			savingsByCur.set(parsed.currency, (savingsByCur.get(parsed.currency) ?? 0) + (orig.amount - parsed.amount));
 			const ys = yearSavingsByCur.get(year) ?? new Map<string, number>();
 			ys.set(parsed.currency, (ys.get(parsed.currency) ?? 0) + (orig.amount - parsed.amount));
 			yearSavingsByCur.set(year, ys);
@@ -694,6 +781,7 @@ async function buildHistorySummary(): Promise<void> {
 	// (Steam renders history newest-first; a region change leaves old years in the old currency)
 	const yearKeys = [...yearCatCur.keys()].sort();
 	const newestCats = yearCatCur.get(yearKeys[yearKeys.length - 1])!;
+	const firstYear = yearKeys[0]; // sorted ascending
 	const nativeCurrency = [...[...newestCats.values()].reduce((acc, m) => {
 		for (const c of m.keys()) {
 			acc.add(c);
@@ -769,8 +857,6 @@ async function buildHistorySummary(): Promise<void> {
 		}
 	}
 
-	historyData = { years, nativeCurrency };
-
 	// warm the conversion rate cache so the synchronous lookups in the UI work
 	if (settings.enabled && grandCurrency !== settings.targetCurrency) {
 		await getRateCached(grandCurrency, settings.targetCurrency);
@@ -825,86 +911,175 @@ async function buildHistorySummary(): Promise<void> {
 
 	// ---- donut chart with the total in the middle ----
 	const chartBox = document.createElement('div');
-	chartBox.style.cssText = 'display:flex;align-items:center;gap:26px;flex-wrap:wrap;';
+	chartBox.style.cssText = 'display:flex;align-items:center;gap:28px;flex-wrap:wrap;';
 
+	// the viewBox is 128 units wide, so the ring's centre sits at (64, 64)
+	const DONUT_PX = 236;
+	const R = 50;
+	const STROKE = 20; // thick ring
+	const CIRC = 2 * Math.PI * R;
+	const GAP = (3 / 360) * CIRC; // visible gap between the arcs
 	const donut = document.createElement('div');
 	donut.className = 'mcc-donut';
 	const donutSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-	donutSvg.setAttribute('viewBox', '0 0 120 120');
-	donutSvg.setAttribute('width', '170');
-	donutSvg.setAttribute('height', '170');
-	const R = 52;
-	const CIRC = 2 * Math.PI * R;
-	const GAP = 2.5; // degrees of visual gap between arcs
+	donutSvg.setAttribute('viewBox', '0 0 128 128');
+	donutSvg.setAttribute('width', String(DONUT_PX));
+	donutSvg.setAttribute('height', String(DONUT_PX));
 
+	// the ring's centre: the big number, a caption and two small stat lines
+	// (the second line always keeps its height, so the number never jumps around)
 	const donutCenter = document.createElement('div');
 	donutCenter.className = 'mcc-donut-center';
+	const centerValue = document.createElement('div');
+	centerValue.className = 'mcc-donut-value';
+	const centerCaption = document.createElement('div');
+	centerCaption.className = 'mcc-donut-caption';
+	const centerLineA = document.createElement('div');
+	centerLineA.className = 'mcc-donut-stat';
+	const centerLineB = document.createElement('div');
+	centerLineB.className = 'mcc-donut-stat';
+	donutCenter.append(centerValue, centerCaption, centerLineA, centerLineB);
 
-	const buildDonut = (catMap: Map<string, number>, total: number): void => {
+	// every sum starts in the account's currency; the big number follows the conversion setting
+	const shownCurrency = (): string => {
+		const s = getSettings();
+		return s.enabled && rateCacheGet(grandCurrency, s.targetCurrency) > 0 ? s.targetCurrency : grandCurrency;
+	};
+	/** a sum in the account's currency, with the converted part while conversion is on */
+	const money = (amount: number): string => {
+		const native = formatConverted(amount, grandCurrency);
+		const target = shownCurrency();
+		if (target === grandCurrency) {
+			return native;
+		}
+		return `${native} ≈ ${formatConverted(amount * rateCacheGet(grandCurrency, target), target)}`;
+	};
+
+	let centerAnim = 0;
+	let centerSettle: ReturnType<typeof setTimeout> | undefined;
+	const renderCenter = (amount: number, caption: string, lineA: string, lineB: string, countUp: boolean): void => {
+		cancelAnimationFrame(centerAnim);
+		clearTimeout(centerSettle);
+		const currency = shownCurrency();
+		const target = amount * rateCacheGet(grandCurrency, currency);
+		const draw = (value: number): void => {
+			centerValue.textContent = formatConverted(value, currency);
+			// shrink the number until it fits inside the ring
+			let size = 22;
+			centerValue.style.fontSize = `${size}px`;
+			while (centerValue.scrollWidth > 128 && size > 14) {
+				size -= 1;
+				centerValue.style.fontSize = `${size}px`;
+			}
+		};
+		if (countUp) {
+			// animation frames stall in a hidden window: a timer lands the final value anyway
+			centerSettle = setTimeout(() => {
+				cancelAnimationFrame(centerAnim);
+				draw(target);
+			}, 1500);
+			const started = performance.now();
+			const tick = (now: number): void => {
+				const p = Math.min(1, (now - started) / 900);
+				draw(target * (1 - Math.pow(1 - p, 3)));
+				if (p < 1) {
+					centerAnim = requestAnimationFrame(tick);
+				} else {
+					clearTimeout(centerSettle);
+				}
+			};
+			centerAnim = requestAnimationFrame(tick);
+		} else {
+			draw(target);
+		}
+		centerCaption.textContent = caption;
+		centerLineA.textContent = lineA;
+		centerLineB.textContent = lineB;
+	};
+
+	// what the ring and its centre show for the selected period
+	let view: { cats: Map<string, number>; total: number; caption: string; lineA: string; lineB: string } = {
+		cats: new Map<string, number>(),
+		total: 0,
+		caption: '',
+		lineA: '',
+		lineB: '',
+	};
+
+	const buildDonut = (): void => {
 		donutSvg.innerHTML = '';
 		let offset = 0;
-		const entries = [...catMap.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+		const entries = [...view.cats.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
 		for (const [cat, val] of entries) {
-			const frac = total > 0 ? val / total : 0;
-			const dash = Math.max(0, frac * CIRC - (GAP / 360) * CIRC);
+			const frac = view.total > 0 ? val / view.total : 0;
 			const arc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-			arc.setAttribute('cx', '60');
-			arc.setAttribute('cy', '60');
+			arc.setAttribute('cx', '64');
+			arc.setAttribute('cy', '64');
 			arc.setAttribute('r', String(R));
 			arc.setAttribute('fill', 'none');
 			arc.setAttribute('stroke', CATEGORY_COLORS[cat] ?? '#7c8ea3');
-			arc.setAttribute('stroke-width', '13');
-			arc.setAttribute('stroke-linecap', 'round');
-			arc.setAttribute('stroke-dasharray', `${dash} ${CIRC - dash}`);
-			arc.setAttribute('transform', `rotate(${offset} 60 60)`);
-			arc.style.cursor = 'pointer';
+			arc.setAttribute('stroke-width', String(STROKE));
+			arc.setAttribute('stroke-dasharray', `${Math.max(0.5, frac * CIRC - GAP)} ${CIRC}`);
+			arc.style.setProperty('--rot', `${offset}deg`);
 			arc.dataset.cat = cat;
-			arc.dataset.amount = String(val);
 			donutSvg.appendChild(arc);
 			offset += frac * 360;
 		}
 	};
 
-	// ---- right side: category breakdown + year savings ----
+	// ---- right side: category breakdown + savings of the period ----
 	const infoPanel = document.createElement('div');
 	infoPanel.style.cssText = 'flex:1;min-width:240px;';
 
-	const refreshView = (): void => {
-		const sel = yearSel.value;
-		const catMap = sel === 'all' ? allTimeCats : years.get(sel) ?? new Map();
-		const total = sel === 'all' ? grand : yearTotals.get(sel) ?? 0;
-		const saved = sel === 'all' ? savedTotal : yearSavings.get(sel) ?? 0;
-
-		buildDonut(catMap, total);
-
-		// center: hovered category or the total
-		const setCenter = (big: string, small: string): void => {
-			donutCenter.innerHTML = '';
-			const v = document.createElement('div');
-			v.style.cssText = 'font-size:21px;font-weight:700;color:#66c0f4;white-space:nowrap;';
-			v.textContent = big;
-			const l = document.createElement('div');
-			l.style.cssText = 'font-size:10.5px;color:#8f98a0;margin-top:2px;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
-			l.textContent = small;
-			donutCenter.appendChild(v);
-			donutCenter.appendChild(l);
-		};
-		const nativeTotalStr = formatConverted(total, grandCurrency);
-		let centerBig = nativeTotalStr;
-		if (settings.enabled && grandCurrency !== settings.targetCurrency) {
-			const rate = rateCacheGet(grandCurrency, settings.targetCurrency);
-			if (rate > 0) {
-				centerBig = formatConverted(total * rate, settings.targetCurrency);
-			}
+	// hover an arc or its row: the arc lifts out, the rest steps back,
+	// and the centre switches to that category's sum
+	const highlightArc = (cat: string, on: boolean): void => {
+		for (const arc of donutSvg.querySelectorAll<SVGCircleElement>('circle')) {
+			const active = arc.dataset.cat === cat;
+			arc.classList.toggle('mcc-arc-dim', on && !active);
+			arc.classList.toggle('mcc-arc-active', on && active);
 		}
-		setCenter(centerBig, sel === 'all' ? t('за всё время', 'all time') : sel);
+		for (const row of infoPanel.querySelectorAll<HTMLElement>('.mcc-cat-row')) {
+			row.classList.toggle('mcc-cat-dim', on && row.dataset.cat !== cat);
+		}
+		centerValue.style.color = on ? CATEGORY_COLORS[cat] ?? '#66c0f4' : '';
+		if (on) {
+			const labels = CATEGORY_LABELS[cat];
+			const val = view.cats.get(cat) ?? 0;
+			const pct = view.total > 0 ? Math.round((val / view.total) * 100) : 0;
+			renderCenter(val, labels ? t(labels.ru, labels.en) : cat, t(`${pct}% за период`, `${pct}% of the period`), '', false);
+		} else {
+			renderCenter(view.total, view.caption, view.lineA, view.lineB, false);
+		}
+	};
 
-		// info rows
+	const refreshView = (): void => {
+		const all = yearSel.value === 'all';
+		const tx = all ? totalTxCount : txCount.get(yearSel.value) ?? 0;
+		view = {
+			cats: all ? allTimeCats : years.get(yearSel.value) ?? new Map<string, number>(),
+			total: all ? grand : yearTotals.get(yearSel.value) ?? 0,
+			caption: all ? t('за всё время', 'all time') : yearSel.value,
+			lineA: `${tx} ${plural(tx, ['транзакция', 'транзакции', 'транзакций'], ['transaction', 'transactions'])}`,
+			lineB: '',
+		};
+		if (all && firstYear) {
+			const active = currentYear - Number(firstYear);
+			view.lineB =
+				active > 0
+					? t(`с ${firstYear} · ${active} ${plural(active, ['год', 'года', 'лет'], ['year', 'years'])}`, `since ${firstYear} · ${active} yrs`)
+					: t(`с ${firstYear}`, `since ${firstYear}`);
+		}
+		buildDonut();
+		centerValue.style.color = '';
+		renderCenter(view.total, view.caption, view.lineA, view.lineB, true);
+
 		infoPanel.innerHTML = '';
-		const rows = [...catMap.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+		const rows = [...view.cats.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
 		for (const [cat, val] of rows) {
 			const row = document.createElement('div');
 			row.className = 'mcc-cat-row';
+			row.dataset.cat = cat;
 			const dot = document.createElement('span');
 			dot.className = 'mcc-cat-dot';
 			dot.style.background = CATEGORY_COLORS[cat] ?? '#7c8ea3';
@@ -914,259 +1089,241 @@ async function buildHistorySummary(): Promise<void> {
 			name.textContent = labels ? t(labels.ru, labels.en) : cat;
 			const amountEl = document.createElement('span');
 			amountEl.className = 'mcc-cat-amount';
-			let amountStr = formatConverted(val, grandCurrency);
-			if (settings.enabled && grandCurrency !== settings.targetCurrency) {
-				const rate = rateCacheGet(grandCurrency, settings.targetCurrency);
-				if (rate > 0) {
-					amountStr += ` ≈ ${formatConverted(val * rate, settings.targetCurrency)}`;
-				}
-			}
-			amountEl.textContent = amountStr;
-			row.appendChild(dot);
-			row.appendChild(name);
-			row.appendChild(amountEl);
-			row.addEventListener('mouseenter', () => highlightArc(cat, true, catMap, total, sel));
-			row.addEventListener('mouseleave', () => highlightArc(cat, false, catMap, total, sel));
+			amountEl.textContent = money(val);
+			row.append(dot, name, amountEl);
+			row.addEventListener('mouseenter', () => highlightArc(cat, true));
+			row.addEventListener('mouseleave', () => highlightArc(cat, false));
 			infoPanel.appendChild(row);
 		}
 
-		// savings line for the selected period
+		const saved = all ? savedTotal : yearSavings.get(yearSel.value) ?? 0;
 		if (saved > 0) {
 			const sep = document.createElement('div');
 			sep.style.cssText = 'height:1px;background:rgba(140,160,190,.15);margin:10px 0;';
-			infoPanel.appendChild(sep);
 			const savedRow = document.createElement('div');
 			savedRow.className = 'mcc-saved-row';
-			let savedStr = formatConverted(saved, grandCurrency);
-			if (settings.enabled && grandCurrency !== settings.targetCurrency) {
-				const rate = rateCacheGet(grandCurrency, settings.targetCurrency);
-				if (rate > 0) {
-					savedStr += ` ≈ ${formatConverted(saved * rate, settings.targetCurrency)}`;
-				}
-			}
-			savedRow.textContent = t(
-				`↓ Сэкономлено на скидках: ${savedStr}`,
-				`↓ Saved on discounts: ${savedStr}`,
-			);
-			infoPanel.appendChild(savedRow);
+			savedRow.textContent = t(`↓ Сэкономлено на скидках: ${money(saved)}`, `↓ Saved on discounts: ${money(saved)}`);
+			infoPanel.append(sep, savedRow);
 		}
 	};
 
-	const highlightArc = (
-		cat: string,
-		on: boolean,
-		catMap: Map<string, number>,
-		total: number,
-		sel: string,
-	): void => {
-		const arcs = [...donutSvg.querySelectorAll('circle')] as SVGCircleElement[];
-		for (const arc of arcs) {
-			const isActive = arc.dataset.cat === cat;
-			arc.style.opacity = on && !isActive ? '.25' : '1';
-			arc.style.strokeWidth = on && isActive ? '15' : '13';
-		}
-		const row = [...infoPanel.querySelectorAll('.mcc-cat-row')] as HTMLElement[];
-		for (const r of row) {
-			const nameEl = r.querySelector('.mcc-cat-name');
-			const isTarget = nameEl && CATEGORY_LABELS[cat] && nameEl.textContent === t(CATEGORY_LABELS[cat].ru, CATEGORY_LABELS[cat].en);
-			r.style.opacity = on && !isTarget ? '.45' : '1';
-		}
-		if (on) {
-			const val = catMap.get(cat) ?? 0;
-			let big = formatConverted(val, grandCurrency);
-			if (settings.enabled && grandCurrency !== settings.targetCurrency) {
-				const rate = rateCacheGet(grandCurrency, settings.targetCurrency);
-				if (rate > 0) {
-					big = formatConverted(val * rate, settings.targetCurrency);
-				}
-			}
-			const labels = CATEGORY_LABELS[cat];
-			donutCenter.innerHTML = '';
-			const v = document.createElement('div');
-			v.style.cssText = 'font-size:21px;font-weight:700;color:#66c0f4;white-space:nowrap;';
-			v.textContent = big;
-			const l = document.createElement('div');
-			l.style.cssText = 'font-size:10.5px;color:#8f98a0;margin-top:2px;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
-			l.textContent = labels ? t(labels.ru, labels.en) : cat;
-			donutCenter.appendChild(v);
-			donutCenter.appendChild(l);
-		} else {
-			refreshCenter(catMap, total, sel);
-		}
+	const hoveredArc = (e: Event): string | null => {
+		const el = e.target;
+		return el instanceof SVGCircleElement ? el.dataset.cat ?? null : null;
 	};
-
-	const refreshCenter = (catMap: Map<string, number>, total: number, sel: string): void => {
-		void catMap;
-		const nativeTotalStr = formatConverted(total, grandCurrency);
-		let centerBig = nativeTotalStr;
-		if (settings.enabled && grandCurrency !== settings.targetCurrency) {
-			const rate = rateCacheGet(grandCurrency, settings.targetCurrency);
-			if (rate > 0) {
-				centerBig = formatConverted(total * rate, settings.targetCurrency);
-			}
-		}
-		donutCenter.innerHTML = '';
-		const v = document.createElement('div');
-		v.style.cssText = 'font-size:21px;font-weight:700;color:#66c0f4;white-space:nowrap;';
-		v.textContent = centerBig;
-		const l = document.createElement('div');
-		l.style.cssText = 'font-size:10.5px;color:#8f98a0;margin-top:2px;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
-		l.textContent = sel === 'all' ? t('за всё время', 'all time') : sel;
-		donutCenter.appendChild(v);
-		donutCenter.appendChild(l);
-	};
-
-	// wire hover on arcs
 	donutSvg.addEventListener('mouseover', (e) => {
-		const target = e.target as SVGElement;
-		const cat = target instanceof SVGCircleElement ? target.dataset.cat : null;
-		if (!cat) {
-			return;
+		const cat = hoveredArc(e);
+		if (cat) {
+			highlightArc(cat, true);
 		}
-		const sel = yearSel.value;
-		const catMap = sel === 'all' ? allTimeCats : years.get(sel) ?? new Map();
-		const total = sel === 'all' ? grand : yearTotals.get(sel) ?? 0;
-		highlightArc(cat, true, catMap, total, sel);
 	});
 	donutSvg.addEventListener('mouseout', (e) => {
-		const target = e.target as SVGElement;
-		const cat = target instanceof SVGCircleElement ? target.dataset.cat : null;
-		if (!cat) {
-			return;
+		const cat = hoveredArc(e);
+		if (cat) {
+			highlightArc(cat, false);
 		}
-		const sel = yearSel.value;
-		const catMap = sel === 'all' ? allTimeCats : years.get(sel) ?? new Map();
-		const total = sel === 'all' ? grand : yearTotals.get(sel) ?? 0;
-		highlightArc(cat, false, catMap, total, sel);
 	});
+	yearSel.addEventListener('change', refreshView);
 
-	yearSel.addEventListener('change', () => {
-		refreshView();
-	});
-
-	donut.appendChild(donutSvg);
-	donut.appendChild(donutCenter);
-	chartBox.appendChild(donut);
-	chartBox.appendChild(infoPanel);
+	donut.append(donutSvg, donutCenter);
+	chartBox.append(donut, infoPanel);
 
 	refreshView();
 
-	// ---- "load everything" button (auto-clicks Steam's loader until the end) ----
-	const loadAllBtn = document.createElement('button');
-	loadAllBtn.type = 'button';
-	loadAllBtn.className = 'mcc-loadall-btn';
+	// ---- "load everything" button: one element for the whole page ----
+	// Quiet and even: thin ring, soft fill, no bold weight. The width is animated, so the
+	// button opens and closes smoothly instead of jumping to fit each label.
+	const LOAD_BTN_CSS =
+		'margin-top:22px;display:flex;align-items:center;justify-content:center;gap:11px;margin-left:auto;margin-right:auto;width:max-content;min-width:204px;box-sizing:border-box;padding:12px 26px;border-radius:999px;font-family:inherit;font-size:14px;font-weight:500;letter-spacing:.005em;-webkit-font-smoothing:antialiased;';
+	const LOOK = {
+		idle: 'background:rgba(255,255,255,.045);color:#dfe8f2;border:1px solid rgba(255,255,255,.10);cursor:pointer;opacity:1;box-shadow:0 1px 2px rgba(0,0,0,.25);',
+		hover: 'background:rgba(255,255,255,.085);color:#ffffff;border:1px solid rgba(255,255,255,.16);cursor:pointer;opacity:1;box-shadow:0 2px 10px rgba(0,0,0,.3);',
+		busy: 'background:rgba(255,255,255,.045);color:#dfe8f2;border:1px solid rgba(255,255,255,.10);cursor:default;opacity:1;box-shadow:0 1px 2px rgba(0,0,0,.25);',
+		done: 'background:transparent;color:#8f98a0;border:1px solid rgba(143,152,160,.22);cursor:default;opacity:.82;box-shadow:none;',
+	};
 
-	const hasSteamLoadMore = (): boolean =>
-		Array.from(document.querySelectorAll('a, button, div')).some((el) => {
-			const text = (el.textContent ?? '').trim();
-			return (
-				text.length < 60 &&
-				(/^загруз/i.test(text) || /^(load|show) more/i.test(text)) &&
-				el !== loadAllBtn &&
-				!loadAllBtn.contains(el) &&
-				(el as HTMLElement).offsetParent !== null
-			);
+	// the icon: one path. Arrow and arc/tick are both drawn by it, see setIconShape()
+	const ICON_ARC =
+		'M10 3 L13.21 3.78 L15.7 5.94 L16.93 9 L16.62 12.29 L14.83 15.07 L11.97 16.72 L8.68 16.87 L5.67 15.5 L3.63 12.91 L3.01 9.67 L3.94 6.5';
+	const ICON_TICK =
+		'M16.5 5.5 L15.4 6.81 L14.3 8.11 L13.2 9.42 L12.1 10.72 L11 12.03 L9.9 13.34 L8.8 14.64 L7.62 14.12 L6.41 12.91 L5.21 11.71 L4 10.5';
+	const ICON_ARROW = 'M10 3.5 L10 16.5 M4.5 11 L10 16.5 L15.5 11';
+	const parsePts = (d: string): number[][] =>
+		d
+			.replace(/^M/, '')
+			.split(' L')
+			.map((p) => p.split(' ').map(Number));
+	const ARC_PTS = parsePts(ICON_ARC);
+	const TICK_PTS = parsePts(ICON_TICK);
+	if (ARC_PTS.length !== TICK_PTS.length) {
+		throw new Error('icon shapes must have the same number of points');
+	}
+
+	/** the page's button, created on first use */
+	const getLoadButton = (): HTMLButtonElement => {
+		if (loadBtn && loadBtn.isConnected) {
+			return loadBtn;
+		}
+		const btn = document.createElement('button');
+		btn.type = 'button';
+		btn.className = 'mcc-loadall-btn';
+		btn.style.cssText = LOAD_BTN_CSS + LOOK.idle;
+
+		const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+		svg.setAttribute('viewBox', '0 0 20 20');
+		svg.setAttribute('width', '18');
+		svg.setAttribute('height', '18');
+		svg.setAttribute('fill', 'none');
+		svg.setAttribute('stroke', 'currentColor');
+		svg.setAttribute('stroke-width', '1.7');
+		svg.setAttribute('stroke-linecap', 'round');
+		svg.setAttribute('stroke-linejoin', 'round');
+		svg.classList.add('mcc-loadicon');
+		const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+		path.setAttribute('d', ICON_ARROW);
+		// the arc spins by rotating this group; the path itself is only ever redrawn
+		const spinGroup = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+		spinGroup.classList.add('mcc-loadicon-spin');
+		spinGroup.appendChild(path);
+		svg.appendChild(spinGroup);
+
+		const label = document.createElement('span');
+		label.className = 'mcc-loadlabel';
+		btn.append(svg, label);
+
+		btn.addEventListener('click', () => {
+			if (!btn.disabled) {
+				runFullLoad();
+			}
 		});
+		btn.addEventListener('mouseenter', () => {
+			if (!btn.disabled) {
+				btn.style.cssText = LOAD_BTN_CSS + LOOK.hover;
+			}
+		});
+		btn.addEventListener('mouseleave', () => {
+			if (!btn.disabled) {
+				btn.style.cssText = LOAD_BTN_CSS + LOOK.idle;
+			}
+		});
+		loadBtn = btn;
+		return btn;
+	};
 
-	const setButtonDone = (animate = true): void => {
+	const iconSvg = (btn: HTMLButtonElement): SVGSVGElement => btn.querySelector<SVGSVGElement>('.mcc-loadicon')!;
+	const iconPath = (btn: HTMLButtonElement): SVGPathElement => btn.querySelector<SVGPathElement>('.mcc-loadicon path')!;
+
+	const fmt = (n: number): string => (Math.abs(n) < 0.05 ? '0' : n.toFixed(2));
+	const toD = (pts: number[][]): string => 'M' + pts.map((p) => `${fmt(p[0])} ${fmt(p[1])}`).join(' L');
+	const mix = (p: number[], q: number[], t: number): number[] => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+	const ease = (t: number): number => 1 - Math.pow(1 - t, 3);
+
+	/** redraw the path between arc and tick; t = 0 arc, 1 tick */
+	const drawMorph = (btn: HTMLButtonElement, t: number): void => {
+		const path = iconPath(btn);
+		path.setAttribute('d', toD(ARC_PTS.map((p, i) => mix(p, TICK_PTS[i], t))));
+		// keep the stroke exactly as long as the path (the arc's surplus ink would overrun
+		// the tick once the shape has shrunk). A custom property, NOT an inline style: inline
+		// would beat the CSS animations that use the same stroke while loading.
+		const len = path.getTotalLength();
+		path.style.setProperty('--len', len.toFixed(2));
+		path.style.setProperty('--gap', (len + 40).toFixed(2));
+	};
+
+	let morphFrame = 0;
+	const cancelMorph = (): void => {
+		cancelAnimationFrame(morphFrame);
+	};
+
+	/** stop the spin, then unroll the arc into the tick */
+	const iconToTick = (btn: HTMLButtonElement): void => {
+		if (iconState === 'morph' || iconState === 'tick') {
+			return; // already turning into the tick (or finished): never start over
+		}
+		cancelMorph();
+		iconSvg(btn).classList.remove('mcc-loading'); // the rotation is gone: the icon is upright
+		iconState = 'morph';
+		const started = performance.now();
+		const step = (now: number): void => {
+			if (!btn.isConnected) {
+				return;
+			}
+			const t = Math.min(1, (now - started) / 640);
+			drawMorph(btn, ease(t));
+			if (t < 1) {
+				morphFrame = requestAnimationFrame(step);
+			} else {
+				drawMorph(btn, 1);
+				iconPath(btn).setAttribute('d', ICON_TICK);
+				iconState = 'tick';
+			}
+		};
+		morphFrame = requestAnimationFrame(step);
+	};
+
+	const setLoadLook = (btn: HTMLButtonElement, look: keyof typeof LOOK, disabled: boolean): void => {
+		btn.style.cssText = LOAD_BTN_CSS + LOOK[look];
+		btn.disabled = disabled;
+	};
+
+	const setButtonDone = (animate: boolean): void => {
 		historyFullyLoaded = true;
-		stopBtnLoading(loadAllBtn);
-		loadAllBtn.disabled = true;
-		loadAllBtn.style.cssText =
-			'margin-top:16px;display:block;margin-left:auto;margin-right:auto;width:fit-content;padding:7px 18px;border-radius:999px;background:transparent;color:#8f98a0;border:1px solid rgba(143,152,160,.35);font-family:inherit;font-size:12.5px;font-weight:500;letter-spacing:-.01em;cursor:default;opacity:.75;-webkit-font-smoothing:antialiased;';
-		loadAllBtn.textContent = '';
-		// handwritten check: a longer wobbly path that "writes itself" like a pen stroke
-		const check = document.createElement('span');
-		check.className = animate ? 'mcc-check' : 'mcc-check mcc-check-instant';
-		check.innerHTML =
-			'<svg viewBox="0 0 18 14" width="15" height="12"><path d="M1.5 7.2 C 2.8 7.9, 3.9 9.6, 4.6 11.2 C 5.6 7.9, 8.2 3.1, 11.4 1.6 C 12.6 1.0, 14.1 1.1, 15.6 2.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>';
-		const label = document.createElement('span');
-		label.textContent = t('Кошелёк рассказал всё', 'The wallet told everything');
-		loadAllBtn.appendChild(check);
-		loadAllBtn.appendChild(label);
+		const btn = getLoadButton();
+		setLoadLook(btn, 'done', true);
+		btn.querySelector('.mcc-loadlabel')!.textContent = t('Кошелёк рассказал всё', 'The wallet told everything');
+		if (!animate) {
+			if (iconState === 'morph') {
+				return; // let it finish
+			}
+			cancelMorph();
+			iconSvg(btn).classList.remove('mcc-loading');
+			drawMorph(btn, 1);
+			iconPath(btn).setAttribute('d', ICON_TICK);
+			iconState = 'tick';
+			return;
+		}
+		iconToTick(btn);
 	};
 
-	// "loading" state: label + three dots bouncing in a wave
-	let btnLoadingTimer: number | null = null;
-	const startBtnLoading = (btn: HTMLButtonElement): void => {
-		stopBtnLoading(btn);
-		btn.disabled = true;
-		btn.textContent = '';
-		const label = document.createElement('span');
-		const dots = document.createElement('span');
-		dots.className = 'mcc-loading-dots';
-		for (let i = 0; i < 3; i++) {
-			const dot = document.createElement('span');
-			dot.className = 'mcc-loading-dot';
-			dots.appendChild(dot);
+	const startBtnLoading = (): void => {
+		const btn = getLoadButton();
+		cancelMorph();
+		const alreadyTurning = iconState === 'arc';
+		setLoadLook(btn, 'busy', true);
+		btn.querySelector('.mcc-loadlabel')!.textContent = t('загружаем', 'loading');
+		if (!alreadyTurning) {
+			// a fresh click: the arrow's ink flows out as the arc, the chase starts
+			iconPath(btn).setAttribute('d', ICON_ARC);
+			iconSvg(btn).classList.remove('mcc-loading');
+			void iconSvg(btn).getBoundingClientRect().width; // flush styles so the animation restarts
+			iconSvg(btn).classList.add('mcc-loading');
+		} else if (!btn.isConnected || !iconSvg(btn).classList.contains('mcc-loading')) {
+			// the button had to be rebuilt mid-load: restore the arc, already turning
+			iconPath(btn).setAttribute('d', ICON_ARC);
+			iconSvg(btn).classList.add('mcc-loading');
 		}
-		label.textContent = t('загружаем', 'loading');
-		btn.appendChild(label);
-		btn.appendChild(dots);
-	};
-	const stopBtnLoading = (btn: HTMLButtonElement): void => {
-		if (btnLoadingTimer !== null) {
-			clearInterval(btnLoadingTimer);
-			btnLoadingTimer = null;
-		}
-		btn.disabled = false;
+		iconState = 'arc';
 	};
 
-	const clickSteamLoader = (): void => {
-		const candidates = Array.from(document.querySelectorAll('a, button, div')).filter((el) => {
-			const text = (el.textContent ?? '').trim();
-			return (
-				text.length < 60 &&
-				(/^загруз/i.test(text) || /^(load|show) more/i.test(text)) &&
-				el !== loadAllBtn &&
-				!loadAllBtn.contains(el) &&
-				(el as HTMLElement).offsetParent !== null
-			);
-		});
-		for (const el of candidates) {
-			(el as HTMLElement).click();
-		}
+	const setButtonIdle = (): void => {
+		const btn = getLoadButton();
+		cancelMorph();
+		setLoadLook(btn, 'idle', false);
+		btn.querySelector('.mcc-loadlabel')!.textContent = t('Загрузить всё', 'Load everything');
+		iconSvg(btn).classList.remove('mcc-loading');
+		const p = iconPath(btn);
+		p.style.removeProperty('--len');
+		p.style.removeProperty('--gap');
+		p.setAttribute('d', ICON_ARROW);
+		iconState = 'arrow';
 	};
 
 	const runFullLoad = (): void => {
-		startBtnLoading(loadAllBtn);
-		const step = (): void => {
-			if (!loadAllBtn.isConnected) {
-				return;
-			}
-			const rowCount = document.querySelectorAll('table.wallet_history_table tbody tr').length;
-			const loaderAlive = hasSteamLoadMore();
-			if (loaderAlive) {
-				clickSteamLoader();
-			}
-			// done when the loader is a ghost AND the row count stopped growing
-			if (rowCount === lastStepRowCount && (stableSteps >= 3 || !loaderAlive)) {
-				if (!loaderAlive || stableSteps >= 3) {
-					setButtonDone();
-					return;
-				}
-			}
-			lastStepRowCount = rowCount;
-			stableSteps++;
-			setTimeout(step, 1200);
-		};
-		let lastStepRowCount = -1;
-		let stableSteps = 0;
-		setTimeout(step, 800);
+		historyFullyLoaded = false;
+		startBtnLoading();
+		loadLoop = { timer: 0, lastRowCount: -1, idleSteps: 0 };
+		tickLoadLoop();
 	};
-
-	if (historyFullyLoaded || !hasSteamLoadMore()) {
-		setButtonDone(false);
-	} else {
-		loadAllBtn.textContent = t('↓ Загрузить всё', '↓ Load everything');
-		loadAllBtn.style.cssText =
-			'margin-top:16px;display:block;margin-left:auto;margin-right:auto;width:fit-content;padding:7px 18px;border-radius:999px;background:rgba(13,19,28,.7);color:#66c0f4;border:1px solid #2a475e;font-family:inherit;font-size:12.5px;font-weight:500;letter-spacing:-.01em;cursor:pointer;transition:background .12s ease,color .12s ease;-webkit-font-smoothing:antialiased;';
-		loadAllBtn.addEventListener('mouseenter', () => (loadAllBtn.style.background = '#2a475e'));
-		loadAllBtn.addEventListener('mouseleave', () => (loadAllBtn.style.background = 'rgba(13,19,28,.7)'));
-		loadAllBtn.addEventListener('click', () => {
-			runFullLoad();
-		});
-	}
 
 	box.appendChild(decor);
 	box.appendChild(glow);
@@ -1178,11 +1335,31 @@ async function buildHistorySummary(): Promise<void> {
 	content.appendChild(accent);
 	content.appendChild(selector);
 	content.appendChild(chartBox);
-	content.appendChild(loadAllBtn);
 
 	const container = document.querySelector('.accountbilling_content') ?? tables[0].parentElement;
 	if (container) {
 		container.insertBefore(box, container.firstChild);
+	}
+
+	// the button is a sibling of the summary, so a summary rebuild never touches it.
+	// It only gets its state restated; the icon keeps animating on the same nodes.
+	const btn = getLoadButton();
+	if (!btn.isConnected || btn.previousElementSibling !== box) {
+		box.after(btn);
+	}
+	if (loadLoop) {
+		// loading. Only the very first build after the click starts the arc; the ones
+		// that follow (a batch of rows arrived) leave the turning icon alone.
+		setLoadLook(btn, 'busy', true);
+		btn.querySelector('.mcc-loadlabel')!.textContent = t('загружаем', 'loading');
+		if (iconState !== 'arc') {
+			startBtnLoading();
+		}
+	} else if (historyFullyLoaded && iconState !== 'arrow') {
+		// the load has ended and the finale has not played yet (or is playing)
+		setButtonDone(true);
+	} else {
+		setButtonIdle();
 	}
 }
 
@@ -1190,28 +1367,41 @@ function injectStyle(): void {
 	const style = document.createElement('style');
 	style.textContent = `@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 .${CONVERTED_CLASS}{opacity:.65;font-size:.85em;margin-left:2px;white-space:nowrap;}
-.mcc-loading-dots{display:inline-flex;gap:3px;margin-left:6px;vertical-align:middle;line-height:1;}
-.mcc-loading-dot{width:4px;height:4px;border-radius:50%;background:#66c0f4;display:inline-block;animation:mcc-dot-bounce 1s ease-in-out infinite;}
-.mcc-loading-dot:nth-child(2){animation-delay:.15s;}
-.mcc-loading-dot:nth-child(3){animation-delay:.3s;}
-@keyframes mcc-dot-bounce{0%,60%,100%{transform:translateY(0);opacity:.4;}30%{transform:translateY(-5px);opacity:1;}}
-.mcc-check{display:inline-flex;align-items:center;justify-content:center;margin-right:7px;color:#a3d977;vertical-align:middle;line-height:1;}
-.mcc-check svg path{stroke-dasharray:26;stroke-dashoffset:26;animation:mcc-check-draw .7s cubic-bezier(.25,.1,.35,1) forwards;}
-.mcc-check.mcc-check-instant svg path{animation:none;stroke-dashoffset:0;}
-@keyframes mcc-check-draw{to{stroke-dashoffset:0;}}
+.mcc-loadall-btn{transition:min-width .55s cubic-bezier(.25,.1,.25,1),background .35s ease,color .35s ease,border-color .35s ease,opacity .45s ease,box-shadow .35s ease;outline:none;}
+.mcc-loadall-btn:focus-visible{border-color:rgba(255,255,255,.28);}
+.mcc-loadlabel{white-space:nowrap;transition:opacity .25s ease;}
+/* The icon is a single stroked path. While loading the path is an open arc and the
+   group around it turns; when the load ends the script eases the rotation back to zero
+   and redraws the arc into the tick, so nothing is ever swapped. */
+.mcc-loadicon{flex:0 0 18px;width:18px;height:18px;overflow:visible;transition:transform .45s cubic-bezier(.25,.1,.25,1);}
+.mcc-loadicon-spin{transform-origin:10px 10px;transform-box:view-box;}
+/* idle: the arrow is a complete stroke (dash 40 covers its whole length) */
+.mcc-loadicon path{stroke-dasharray:var(--len,40) var(--gap,80);stroke-dashoffset:0;}
+/* the hand-over: the ink is pulled back into the start of the path and flows out again
+   as the arc, while the arc is already turning. One keyframe run, then the chase. */
+.mcc-loadicon.mcc-loading .mcc-loadicon-spin{animation:mcc-spin-turn 1.1s linear infinite;}
+.mcc-loadicon.mcc-loading path{animation:mcc-arc-in .5s cubic-bezier(.4,.1,.3,1) both, mcc-arc-breathe 1.1s ease-in-out .5s infinite;}
+@keyframes mcc-arc-in{from{stroke-dasharray:0 80;stroke-dashoffset:0;}to{stroke-dasharray:36 44;stroke-dashoffset:0;}}
+@keyframes mcc-spin-turn{to{transform:rotate(360deg);}}
+@keyframes mcc-arc-breathe{0%,100%{stroke-dasharray:22 58;}50%{stroke-dasharray:38 42;}}
+
 .mcc-year-select{background:rgba(13,19,28,.8);color:#c6d4df;border:1px solid #2a475e;border-radius:4px;padding:4px 10px;font-family:inherit;font-size:12.5px;font-weight:500;cursor:pointer;outline:none;-webkit-font-smoothing:antialiased;}
 .mcc-year-select:hover{border-color:#66c0f4;}
 .mcc-year-select option{background:#0d131c;color:#c6d4df;}
-.mcc-donut{position:relative;width:170px;height:170px;flex-shrink:0;}
+.mcc-donut{position:relative;width:236px;height:236px;flex-shrink:0;}
 .mcc-donut svg{transform:rotate(-90deg);}
-.mcc-donut circle{transition:opacity .18s ease,stroke-width .18s ease;}
-.mcc-donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;padding:0 18px;}
+.mcc-donut circle{transform:rotate(var(--rot));transform-origin:50% 50%;transition:opacity .18s ease,transform .18s ease;cursor:pointer;}
+.mcc-donut circle.mcc-arc-dim{opacity:.25;}
+.mcc-donut circle.mcc-arc-active{transform:rotate(var(--rot)) scale(1.035);}
+.mcc-donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;padding:0 44px;}
+.mcc-donut-value{font-weight:700;color:#66c0f4;white-space:nowrap;line-height:1.1;font-variant-numeric:tabular-nums;transition:color .15s ease;}
+.mcc-donut-caption{font-size:10.5px;color:#8f98a0;margin:2px 0 6px;white-space:nowrap;}
+.mcc-donut-stat{font-size:10px;line-height:1.3;color:#8f98a0;opacity:.85;white-space:nowrap;min-height:13px;}
 .mcc-cat-row{display:flex;align-items:center;gap:9px;padding:5px 0;font-size:13.5px;transition:opacity .18s ease;}
-.mcc-cat-dot{width:9px;height:9px;border-radius:3px;flex-shrink:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.25);}
+.mcc-cat-row.mcc-cat-dim{opacity:.45;}.mcc-cat-dot{width:9px;height:9px;border-radius:3px;flex-shrink:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.25);}
 .mcc-cat-name{color:#c6d4df;font-weight:500;}
 .mcc-cat-amount{margin-left:auto;color:#8f98a0;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .mcc-saved-row{font-size:13.5px;font-weight:600;color:#a3d977;}
-.mcc-loadall-btn{position:relative;}
 .mcc-cursel{position:fixed;top:56px;right:16px;z-index:999999;background:linear-gradient(180deg,rgba(16,18,27,.72) 0%,rgba(38,46,68,.72) 100%);backdrop-filter:blur(16px) saturate(150%);-webkit-backdrop-filter:blur(16px) saturate(150%);border:1px solid rgba(140,160,190,.28);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.07);font-family:'Inter','Motiva Sans','Segoe UI',Arial,sans-serif;color:#c6d4df;width:290px;padding:12px;overflow:hidden;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;letter-spacing:-.01em;animation:mcc-in .22s cubic-bezier(.2,.7,.3,1);}
 @keyframes mcc-in{from{opacity:0;transform:translateY(-10px) scale(.97);}to{opacity:1;transform:none;}}
 @keyframes mcc-out{to{opacity:0;transform:translateY(-8px) scale(.97);}}
@@ -1662,12 +1852,14 @@ export default async function main(): Promise<void> {
 	const observer = new MutationObserver((mutations) => {
 		const relevant = mutations.some((m) => {
 			const t = m.target;
+			// the history summary formats its own sums: its changes never need a rescan
+			const own = `.${CONVERTED_CLASS}, .${HISTORY_MARKER}`;
 			if (t instanceof Element) {
-				return !t.closest(`.${CONVERTED_CLASS}`);
+				return !t.closest(own);
 			}
 			if (t instanceof Text) {
 				const p = t.parentElement;
-				return !(p && p.closest(`.${CONVERTED_CLASS}`));
+				return !(p && p.closest(own));
 			}
 			return true;
 		});

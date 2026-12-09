@@ -569,11 +569,55 @@ let lastHistorySettingsSig = '';
 // once ALL transactions are loaded, the loader is gone for good on this page —
 // remember it so a settings-triggered rebuild doesn't resurrect the button
 let historyFullyLoaded = false;
+// last parsed history data (used by external refreshes; kept in sync with the box)
+let historyData: HistoryData | null = null;
+void historyData;
 
-interface YearTotal {
-	year: string;
-	amount: number;
-	currency: string;
+/** synchronous rate lookup (returns 0 if not cached) */
+function rateCacheGet(from: string, to: string): number {
+	if (from === to) {
+		return 1;
+	}
+	return rateCache.get(`${from}->${to}`) ?? 0;
+}
+
+/** categorize a transaction row by its Steam type cell */
+function categorize(type: string): string {
+	const s = type.toLowerCase();
+	if (/purchase|покупк/.test(s) && /gift|подар/.test(s)) {
+		return 'gifts';
+	}
+	if (/market|рынок|торгов/.test(s)) {
+		return 'market';
+	}
+	if (/purchase|покупк/.test(s)) {
+		return 'purchases';
+	}
+	if (/refund|возврат/.test(s)) {
+		return 'refunds';
+	}
+	return 'other';
+}
+
+const CATEGORY_LABELS: Record<string, { ru: string; en: string }> = {
+	purchases: { ru: 'Игры и DLC', en: 'Games & DLC' },
+	gifts: { ru: 'Подарки', en: 'Gifts' },
+	market: { ru: 'Торговая площадка', en: 'Market' },
+	refunds: { ru: 'Возвраты', en: 'Refunds' },
+	other: { ru: 'Прочее', en: 'Other' },
+};
+
+const CATEGORY_COLORS: Record<string, string> = {
+	purchases: '#66c0f4',
+	gifts: '#ff751a',
+	market: '#a3d977',
+	refunds: '#8f98a0',
+	other: '#7c8ea3',
+};
+
+interface HistoryData {
+	years: Map<string, Map<string, number>>;
+	nativeCurrency: string;
 }
 
 async function buildHistorySummary(): Promise<void> {
@@ -601,15 +645,17 @@ async function buildHistorySummary(): Promise<void> {
 	existing?.remove();
 
 	const settings = getSettings();
-	// year -> (currency -> total): a region change makes histories mix currencies
-	const totals = new Map<string, Map<string, number>>();
-	const savings = new Map<string, number>(); // currency -> saved on discounts
+	// year -> category -> currency -> raw amount. Folded into native currency later.
+	const yearCatCur = new Map<string, Map<string, Map<string, number>>>();
+	const savingsByCur = new Map<string, number>();
+	const yearSavingsByCur = new Map<string, Map<string, number>>();
 
 	for (const tr of trs) {
 		const typeEl = tr.querySelector('.wht_type');
 		const type = (typeEl?.firstElementChild?.textContent ?? typeEl?.textContent ?? '').trim();
-		if (!/purchase|покупк/i.test(type)) {
-			continue; // skip refunds, gifts, top-ups, market ops
+		const cat = categorize(type);
+		if (cat === 'refunds' || cat === 'other') {
+			continue; // refunds are money back, misc isn't spending
 		}
 		const dateText = (tr.querySelector('.wht_date')?.textContent ?? '').trim();
 		const year = dateText.match(/\d{4}/)?.[0];
@@ -622,26 +668,38 @@ async function buildHistorySummary(): Promise<void> {
 		if (!parsed) {
 			continue;
 		}
-		const byCur = totals.get(year) ?? new Map<string, number>();
-		byCur.set(parsed.currency, (byCur.get(parsed.currency) ?? 0) + parsed.amount);
-		totals.set(year, byCur);
+
+		const catMap = yearCatCur.get(year) ?? new Map<string, Map<string, number>>();
+		const curMap = catMap.get(cat) ?? new Map<string, number>();
+		curMap.set(parsed.currency, (curMap.get(parsed.currency) ?? 0) + parsed.amount);
+		catMap.set(cat, curMap);
+		yearCatCur.set(year, catMap);
 
 		// savings: strikethrough original price vs actually paid
 		const origText = (tr.querySelector('.wht_original_price')?.textContent ?? '').trim();
 		const orig = parsePrice(origText);
 		if (orig && orig.currency === parsed.currency && orig.amount > parsed.amount) {
-			savings.set(parsed.currency, (savings.get(parsed.currency) ?? 0) + (orig.amount - parsed.amount));
+			savingsByCur.set(parsed.currency, (savingsByCur.get(parsed.currency) ?? 0) + (orig.amount - parsed.amount));
+			const ys = yearSavingsByCur.get(year) ?? new Map<string, number>();
+			ys.set(parsed.currency, (ys.get(parsed.currency) ?? 0) + (orig.amount - parsed.amount));
+			yearSavingsByCur.set(year, ys);
 		}
 	}
 
-	if (!totals.size) {
+	if (!yearCatCur.size) {
 		return;
 	}
 
 	// The account's native currency: the newest transaction's currency
 	// (Steam renders history newest-first; a region change leaves old years in the old currency)
-	const yearKeys = [...totals.keys()].sort();
-	const nativeCurrency = [...totals.get(yearKeys[yearKeys.length - 1])!.keys()][0];
+	const yearKeys = [...yearCatCur.keys()].sort();
+	const newestCats = yearCatCur.get(yearKeys[yearKeys.length - 1])!;
+	const nativeCurrency = [...[...newestCats.values()].reduce((acc, m) => {
+		for (const c of m.keys()) {
+			acc.add(c);
+		}
+		return acc;
+	}, new Set<string>())][0];
 
 	// fold foreign-currency amounts into the native one before summing
 	const fold = async (amount: number, from: string): Promise<number> => {
@@ -652,43 +710,76 @@ async function buildHistorySummary(): Promise<void> {
 		return rate > 0 ? amount * rate : 0;
 	};
 
-	const years: YearTotal[] = [];
-	for (const year of yearKeys) {
-		let amount = 0;
-		for (const [cur, val] of totals.get(year)!) {
-			amount += await fold(val, cur);
+	// fold the whole nested map structure into native-currency numbers
+	const foldYearCats = async (
+		map: Map<string, Map<string, Map<string, number>>>,
+	): Promise<Map<string, Map<string, number>>> => {
+		const out = new Map<string, Map<string, number>>();
+		for (const [year, cats] of map) {
+			const yearOut = new Map<string, number>();
+			for (const [cat, curMap] of cats) {
+				let amount = 0;
+				for (const [cur, val] of curMap) {
+					amount += await fold(val, cur);
+				}
+				yearOut.set(cat, amount);
+			}
+			out.set(year, yearOut);
 		}
-		years.push({ year, amount, currency: nativeCurrency });
-	}
+		return out;
+	};
 
+	const years = await foldYearCats(yearCatCur);
+
+	const foldYearMap = async (map: Map<string, Map<string, number>>): Promise<Map<string, number>> => {
+		const out = new Map<string, number>();
+		for (const [year, curMap] of map) {
+			let amount = 0;
+			for (const [cur, val] of curMap) {
+				amount += await fold(val, cur);
+			}
+			out.set(year, amount);
+		}
+		return out;
+	};
+
+	const yearSavings = await foldYearMap(yearSavingsByCur);
 	let savedTotal = 0;
-	for (const [cur, val] of savings) {
-		savedTotal += await fold(val, cur);
+	for (const val of yearSavings.values()) {
+		savedTotal += val;
 	}
 
-	const grand = years.reduce((acc, y) => acc + y.amount, 0);
+	// per-year totals and the grand total
+	const yearTotals = new Map<string, number>();
+	for (const [year, cats] of years) {
+		let total = 0;
+		for (const val of cats.values()) {
+			total += val;
+		}
+		yearTotals.set(year, total);
+	}
+	const grand = [...yearTotals.values()].reduce((acc, v) => acc + v, 0);
 	const grandCurrency = nativeCurrency;
 
-	let grandConverted = '';
-	if (settings.enabled && grandCurrency !== settings.targetCurrency) {
-		const rate = await getRateCached(grandCurrency, settings.targetCurrency);
-		if (rate > 0) {
-			grandConverted = ` ≈ ${formatConverted(grand * rate, settings.targetCurrency)}`;
+	// all-time category totals
+	const allTimeCats = new Map<string, number>();
+	for (const cats of years.values()) {
+		for (const [cat, val] of cats) {
+			allTimeCats.set(cat, (allTimeCats.get(cat) ?? 0) + val);
 		}
 	}
 
-	let savedConverted = '';
-	if (settings.enabled && savedTotal > 0 && grandCurrency !== settings.targetCurrency) {
-		const rate = await getRateCached(grandCurrency, settings.targetCurrency);
-		if (rate > 0) {
-			savedConverted = ` ≈ ${formatConverted(savedTotal * rate, settings.targetCurrency)}`;
-		}
+	historyData = { years, nativeCurrency };
+
+	// warm the conversion rate cache so the synchronous lookups in the UI work
+	if (settings.enabled && grandCurrency !== settings.targetCurrency) {
+		await getRateCached(grandCurrency, settings.targetCurrency);
 	}
 
 	const box = document.createElement('div');
 	box.className = HISTORY_MARKER;
 	box.style.cssText =
-		'margin:16px 0;padding:16px 20px;border-radius:10px;background:linear-gradient(180deg,rgba(16,18,27,.72),rgba(38,46,68,.72));backdrop-filter:blur(16px) saturate(150%);-webkit-backdrop-filter:blur(16px) saturate(150%);border:1px solid rgba(140,160,190,.28);box-shadow:0 12px 32px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07);color:#c6d4df;font-family:Inter,\'Motiva Sans\',\'Segoe UI\',Arial,sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;letter-spacing:-.01em;position:relative;overflow:hidden;';
+		'margin:16px 0;padding:20px 24px;border-radius:10px;background:linear-gradient(180deg,rgba(16,18,27,.72),rgba(38,46,68,.72));backdrop-filter:blur(16px) saturate(150%);-webkit-backdrop-filter:blur(16px) saturate(150%);border:1px solid rgba(140,160,190,.28);box-shadow:0 12px 32px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07);color:#c6d4df;font-family:Inter,\'Motiva Sans\',\'Segoe UI\',Arial,sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;letter-spacing:-.01em;position:relative;overflow:hidden;';
 
 	const decor = document.createElement('div');
 	decor.style.cssText =
@@ -702,48 +793,288 @@ async function buildHistorySummary(): Promise<void> {
 	title.style.cssText = 'font-size:17px;font-weight:700;color:#eef1f8;letter-spacing:-.02em;margin-bottom:4px;';
 	title.textContent = t('Всего потрачено в Steam', 'Total spent on Steam');
 	const accent = document.createElement('div');
-	accent.style.cssText = 'width:64px;height:3px;background:#ff751a;border-radius:2px;margin:0 0 12px 0;';
+	accent.style.cssText = 'width:64px;height:3px;background:#ff751a;border-radius:2px;margin:0 0 14px 0;';
 
-	const grandLine = document.createElement('div');
-	grandLine.style.cssText = 'font-size:26px;font-weight:700;color:#66c0f4;margin-bottom:6px;';
-	grandLine.textContent = `${formatConverted(grand, grandCurrency)}${grandConverted}`;
-
-	const extraLines = document.createElement('div');
-	extraLines.style.cssText = 'margin-bottom:8px;';
-
-	if (savedTotal > 0) {
-		const savedLine = document.createElement('div');
-		savedLine.style.cssText = 'font-size:14.5px;font-weight:600;color:#a3d977;margin-bottom:8px;';
-		savedLine.textContent = t(
-			`↓ Сэкономлено на скидках: ${formatConverted(savedTotal, grandCurrency)}${savedConverted}`,
-			`↓ Saved on discounts: ${formatConverted(savedTotal, grandCurrency)}${savedConverted}`,
-		);
-		extraLines.appendChild(savedLine);
+	// ---- year selector (dynamic: derived from the data, always fresh) ----
+	const currentYear = new Date().getFullYear();
+	const selector = document.createElement('div');
+	selector.style.cssText = 'display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap;';
+	const selLabel = document.createElement('span');
+	selLabel.style.cssText = 'font-size:12.5px;color:#8f98a0;font-weight:600;';
+	selLabel.textContent = t('Период:', 'Period:');
+	const yearSel = document.createElement('select');
+	yearSel.className = 'mcc-year-select';
+	const allOption = document.createElement('option');
+	allOption.value = 'all';
+	allOption.textContent = t('За всё время', 'All time');
+	yearSel.appendChild(allOption);
+	for (const y of [...years.keys()].sort((a, b) => Number(b) - Number(a))) {
+		const opt = document.createElement('option');
+		opt.value = y;
+		opt.textContent = y;
+		yearSel.appendChild(opt);
 	}
+	// preselect current year if it exists in the data
+	if (years.has(String(currentYear))) {
+		yearSel.value = String(currentYear);
+	} else {
+		yearSel.value = 'all';
+	}
+	selector.appendChild(selLabel);
+	selector.appendChild(yearSel);
 
-	const loadMoreBtn = document.createElement('button');
-	loadMoreBtn.type = 'button';
+	// ---- donut chart with the total in the middle ----
+	const chartBox = document.createElement('div');
+	chartBox.style.cssText = 'display:flex;align-items:center;gap:26px;flex-wrap:wrap;';
 
-	// Steam's own lazy-loader zone disappears once the full history is served
+	const donut = document.createElement('div');
+	donut.className = 'mcc-donut';
+	const donutSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+	donutSvg.setAttribute('viewBox', '0 0 120 120');
+	donutSvg.setAttribute('width', '170');
+	donutSvg.setAttribute('height', '170');
+	const R = 52;
+	const CIRC = 2 * Math.PI * R;
+	const GAP = 2.5; // degrees of visual gap between arcs
+
+	const donutCenter = document.createElement('div');
+	donutCenter.className = 'mcc-donut-center';
+
+	const buildDonut = (catMap: Map<string, number>, total: number): void => {
+		donutSvg.innerHTML = '';
+		let offset = 0;
+		const entries = [...catMap.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+		for (const [cat, val] of entries) {
+			const frac = total > 0 ? val / total : 0;
+			const dash = Math.max(0, frac * CIRC - (GAP / 360) * CIRC);
+			const arc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+			arc.setAttribute('cx', '60');
+			arc.setAttribute('cy', '60');
+			arc.setAttribute('r', String(R));
+			arc.setAttribute('fill', 'none');
+			arc.setAttribute('stroke', CATEGORY_COLORS[cat] ?? '#7c8ea3');
+			arc.setAttribute('stroke-width', '13');
+			arc.setAttribute('stroke-linecap', 'round');
+			arc.setAttribute('stroke-dasharray', `${dash} ${CIRC - dash}`);
+			arc.setAttribute('transform', `rotate(${offset} 60 60)`);
+			arc.style.cursor = 'pointer';
+			arc.dataset.cat = cat;
+			arc.dataset.amount = String(val);
+			donutSvg.appendChild(arc);
+			offset += frac * 360;
+		}
+	};
+
+	// ---- right side: category breakdown + year savings ----
+	const infoPanel = document.createElement('div');
+	infoPanel.style.cssText = 'flex:1;min-width:240px;';
+
+	const refreshView = (): void => {
+		const sel = yearSel.value;
+		const catMap = sel === 'all' ? allTimeCats : years.get(sel) ?? new Map();
+		const total = sel === 'all' ? grand : yearTotals.get(sel) ?? 0;
+		const saved = sel === 'all' ? savedTotal : yearSavings.get(sel) ?? 0;
+
+		buildDonut(catMap, total);
+
+		// center: hovered category or the total
+		const setCenter = (big: string, small: string): void => {
+			donutCenter.innerHTML = '';
+			const v = document.createElement('div');
+			v.style.cssText = 'font-size:21px;font-weight:700;color:#66c0f4;white-space:nowrap;';
+			v.textContent = big;
+			const l = document.createElement('div');
+			l.style.cssText = 'font-size:10.5px;color:#8f98a0;margin-top:2px;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+			l.textContent = small;
+			donutCenter.appendChild(v);
+			donutCenter.appendChild(l);
+		};
+		const nativeTotalStr = formatConverted(total, grandCurrency);
+		let centerBig = nativeTotalStr;
+		if (settings.enabled && grandCurrency !== settings.targetCurrency) {
+			const rate = rateCacheGet(grandCurrency, settings.targetCurrency);
+			if (rate > 0) {
+				centerBig = formatConverted(total * rate, settings.targetCurrency);
+			}
+		}
+		setCenter(centerBig, sel === 'all' ? t('за всё время', 'all time') : sel);
+
+		// info rows
+		infoPanel.innerHTML = '';
+		const rows = [...catMap.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+		for (const [cat, val] of rows) {
+			const row = document.createElement('div');
+			row.className = 'mcc-cat-row';
+			const dot = document.createElement('span');
+			dot.className = 'mcc-cat-dot';
+			dot.style.background = CATEGORY_COLORS[cat] ?? '#7c8ea3';
+			const name = document.createElement('span');
+			name.className = 'mcc-cat-name';
+			const labels = CATEGORY_LABELS[cat];
+			name.textContent = labels ? t(labels.ru, labels.en) : cat;
+			const amountEl = document.createElement('span');
+			amountEl.className = 'mcc-cat-amount';
+			let amountStr = formatConverted(val, grandCurrency);
+			if (settings.enabled && grandCurrency !== settings.targetCurrency) {
+				const rate = rateCacheGet(grandCurrency, settings.targetCurrency);
+				if (rate > 0) {
+					amountStr += ` ≈ ${formatConverted(val * rate, settings.targetCurrency)}`;
+				}
+			}
+			amountEl.textContent = amountStr;
+			row.appendChild(dot);
+			row.appendChild(name);
+			row.appendChild(amountEl);
+			row.addEventListener('mouseenter', () => highlightArc(cat, true, catMap, total, sel));
+			row.addEventListener('mouseleave', () => highlightArc(cat, false, catMap, total, sel));
+			infoPanel.appendChild(row);
+		}
+
+		// savings line for the selected period
+		if (saved > 0) {
+			const sep = document.createElement('div');
+			sep.style.cssText = 'height:1px;background:rgba(140,160,190,.15);margin:10px 0;';
+			infoPanel.appendChild(sep);
+			const savedRow = document.createElement('div');
+			savedRow.className = 'mcc-saved-row';
+			let savedStr = formatConverted(saved, grandCurrency);
+			if (settings.enabled && grandCurrency !== settings.targetCurrency) {
+				const rate = rateCacheGet(grandCurrency, settings.targetCurrency);
+				if (rate > 0) {
+					savedStr += ` ≈ ${formatConverted(saved * rate, settings.targetCurrency)}`;
+				}
+			}
+			savedRow.textContent = t(
+				`↓ Сэкономлено на скидках: ${savedStr}`,
+				`↓ Saved on discounts: ${savedStr}`,
+			);
+			infoPanel.appendChild(savedRow);
+		}
+	};
+
+	const highlightArc = (
+		cat: string,
+		on: boolean,
+		catMap: Map<string, number>,
+		total: number,
+		sel: string,
+	): void => {
+		const arcs = [...donutSvg.querySelectorAll('circle')] as SVGCircleElement[];
+		for (const arc of arcs) {
+			const isActive = arc.dataset.cat === cat;
+			arc.style.opacity = on && !isActive ? '.25' : '1';
+			arc.style.strokeWidth = on && isActive ? '15' : '13';
+		}
+		const row = [...infoPanel.querySelectorAll('.mcc-cat-row')] as HTMLElement[];
+		for (const r of row) {
+			const nameEl = r.querySelector('.mcc-cat-name');
+			const isTarget = nameEl && CATEGORY_LABELS[cat] && nameEl.textContent === t(CATEGORY_LABELS[cat].ru, CATEGORY_LABELS[cat].en);
+			r.style.opacity = on && !isTarget ? '.45' : '1';
+		}
+		if (on) {
+			const val = catMap.get(cat) ?? 0;
+			let big = formatConverted(val, grandCurrency);
+			if (settings.enabled && grandCurrency !== settings.targetCurrency) {
+				const rate = rateCacheGet(grandCurrency, settings.targetCurrency);
+				if (rate > 0) {
+					big = formatConverted(val * rate, settings.targetCurrency);
+				}
+			}
+			const labels = CATEGORY_LABELS[cat];
+			donutCenter.innerHTML = '';
+			const v = document.createElement('div');
+			v.style.cssText = 'font-size:21px;font-weight:700;color:#66c0f4;white-space:nowrap;';
+			v.textContent = big;
+			const l = document.createElement('div');
+			l.style.cssText = 'font-size:10.5px;color:#8f98a0;margin-top:2px;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+			l.textContent = labels ? t(labels.ru, labels.en) : cat;
+			donutCenter.appendChild(v);
+			donutCenter.appendChild(l);
+		} else {
+			refreshCenter(catMap, total, sel);
+		}
+	};
+
+	const refreshCenter = (catMap: Map<string, number>, total: number, sel: string): void => {
+		void catMap;
+		const nativeTotalStr = formatConverted(total, grandCurrency);
+		let centerBig = nativeTotalStr;
+		if (settings.enabled && grandCurrency !== settings.targetCurrency) {
+			const rate = rateCacheGet(grandCurrency, settings.targetCurrency);
+			if (rate > 0) {
+				centerBig = formatConverted(total * rate, settings.targetCurrency);
+			}
+		}
+		donutCenter.innerHTML = '';
+		const v = document.createElement('div');
+		v.style.cssText = 'font-size:21px;font-weight:700;color:#66c0f4;white-space:nowrap;';
+		v.textContent = centerBig;
+		const l = document.createElement('div');
+		l.style.cssText = 'font-size:10.5px;color:#8f98a0;margin-top:2px;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+		l.textContent = sel === 'all' ? t('за всё время', 'all time') : sel;
+		donutCenter.appendChild(v);
+		donutCenter.appendChild(l);
+	};
+
+	// wire hover on arcs
+	donutSvg.addEventListener('mouseover', (e) => {
+		const target = e.target as SVGElement;
+		const cat = target instanceof SVGCircleElement ? target.dataset.cat : null;
+		if (!cat) {
+			return;
+		}
+		const sel = yearSel.value;
+		const catMap = sel === 'all' ? allTimeCats : years.get(sel) ?? new Map();
+		const total = sel === 'all' ? grand : yearTotals.get(sel) ?? 0;
+		highlightArc(cat, true, catMap, total, sel);
+	});
+	donutSvg.addEventListener('mouseout', (e) => {
+		const target = e.target as SVGElement;
+		const cat = target instanceof SVGCircleElement ? target.dataset.cat : null;
+		if (!cat) {
+			return;
+		}
+		const sel = yearSel.value;
+		const catMap = sel === 'all' ? allTimeCats : years.get(sel) ?? new Map();
+		const total = sel === 'all' ? grand : yearTotals.get(sel) ?? 0;
+		highlightArc(cat, false, catMap, total, sel);
+	});
+
+	yearSel.addEventListener('change', () => {
+		refreshView();
+	});
+
+	donut.appendChild(donutSvg);
+	donut.appendChild(donutCenter);
+	chartBox.appendChild(donut);
+	chartBox.appendChild(infoPanel);
+
+	refreshView();
+
+	// ---- "load everything" button (auto-clicks Steam's loader until the end) ----
+	const loadAllBtn = document.createElement('button');
+	loadAllBtn.type = 'button';
+	loadAllBtn.className = 'mcc-loadall-btn';
+
 	const hasSteamLoadMore = (): boolean =>
 		Array.from(document.querySelectorAll('a, button, div')).some((el) => {
 			const text = (el.textContent ?? '').trim();
 			return (
 				text.length < 60 &&
 				(/^загруз/i.test(text) || /^(load|show) more/i.test(text)) &&
-				el !== loadMoreBtn &&
-				!loadMoreBtn.contains(el) &&
+				el !== loadAllBtn &&
+				!loadAllBtn.contains(el) &&
 				(el as HTMLElement).offsetParent !== null
 			);
 		});
 
 	const setButtonDone = (animate = true): void => {
 		historyFullyLoaded = true;
-		stopBtnLoading(loadMoreBtn);
-		loadMoreBtn.disabled = true;
-		loadMoreBtn.style.cssText =
-			'margin-top:12px;display:block;margin-left:auto;margin-right:auto;width:fit-content;padding:7px 18px;border-radius:999px;background:transparent;color:#8f98a0;border:1px solid rgba(143,152,160,.35);font-family:inherit;font-size:12.5px;font-weight:500;letter-spacing:-.01em;cursor:default;opacity:.75;-webkit-font-smoothing:antialiased;';
-		loadMoreBtn.textContent = '';
+		stopBtnLoading(loadAllBtn);
+		loadAllBtn.disabled = true;
+		loadAllBtn.style.cssText =
+			'margin-top:16px;display:block;margin-left:auto;margin-right:auto;width:fit-content;padding:7px 18px;border-radius:999px;background:transparent;color:#8f98a0;border:1px solid rgba(143,152,160,.35);font-family:inherit;font-size:12.5px;font-weight:500;letter-spacing:-.01em;cursor:default;opacity:.75;-webkit-font-smoothing:antialiased;';
+		loadAllBtn.textContent = '';
 		// handwritten check: a longer wobbly path that "writes itself" like a pen stroke
 		const check = document.createElement('span');
 		check.className = animate ? 'mcc-check' : 'mcc-check mcc-check-instant';
@@ -751,8 +1082,8 @@ async function buildHistorySummary(): Promise<void> {
 			'<svg viewBox="0 0 18 14" width="15" height="12"><path d="M1.5 7.2 C 2.8 7.9, 3.9 9.6, 4.6 11.2 C 5.6 7.9, 8.2 3.1, 11.4 1.6 C 12.6 1.0, 14.1 1.1, 15.6 2.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>';
 		const label = document.createElement('span');
 		label.textContent = t('Кошелёк рассказал всё', 'The wallet told everything');
-		loadMoreBtn.appendChild(check);
-		loadMoreBtn.appendChild(label);
+		loadAllBtn.appendChild(check);
+		loadAllBtn.appendChild(label);
 	};
 
 	// "loading" state: label + three dots bouncing in a wave
@@ -781,96 +1112,60 @@ async function buildHistorySummary(): Promise<void> {
 		btn.disabled = false;
 	};
 
-	if (historyFullyLoaded || !hasSteamLoadMore()) {
-		// fully loaded earlier on this page (loader zone stays in the DOM as a ghost)
-		setButtonDone();
-	} else {
-		loadMoreBtn.textContent = t('↓ Загрузить ещё транзакции', '↓ Load more transactions');
-		loadMoreBtn.style.cssText =
-			'margin-top:12px;display:block;margin-left:auto;margin-right:auto;width:fit-content;padding:7px 18px;border-radius:999px;background:rgba(13,19,28,.7);color:#66c0f4;border:1px solid #2a475e;font-family:inherit;font-size:12.5px;font-weight:500;letter-spacing:-.01em;cursor:pointer;transition:background .12s ease,color .12s ease;-webkit-font-smoothing:antialiased;';
-		loadMoreBtn.addEventListener('mouseenter', () => (loadMoreBtn.style.background = '#2a475e'));
-		loadMoreBtn.addEventListener('mouseleave', () => (loadMoreBtn.style.background = 'rgba(13,19,28,.7)'));
-		loadMoreBtn.addEventListener('click', () => {
-			const candidates = Array.from(document.querySelectorAll('a, button, div')).filter((el) => {
-				const text = (el.textContent ?? '').trim();
-				return (
-					text.length < 60 &&
-					(/^загруз/i.test(text) || /^(load|show) more/i.test(text)) &&
-					el !== loadMoreBtn &&
-					!loadMoreBtn.contains(el) &&
-					(el as HTMLElement).offsetParent !== null
-				);
-			});
-			console.log(
-				'[mcc] load-more clicking:',
-				JSON.stringify(candidates.map((el) => `${el.tagName}.${(el.className || '').toString().slice(0, 30)}`)),
+	const clickSteamLoader = (): void => {
+		const candidates = Array.from(document.querySelectorAll('a, button, div')).filter((el) => {
+			const text = (el.textContent ?? '').trim();
+			return (
+				text.length < 60 &&
+				(/^загруз/i.test(text) || /^(load|show) more/i.test(text)) &&
+				el !== loadAllBtn &&
+				!loadAllBtn.contains(el) &&
+				(el as HTMLElement).offsetParent !== null
 			);
-			for (const el of candidates) {
-				(el as HTMLElement).click();
+		});
+		for (const el of candidates) {
+			(el as HTMLElement).click();
+		}
+	};
+
+	const runFullLoad = (): void => {
+		startBtnLoading(loadAllBtn);
+		const step = (): void => {
+			if (!loadAllBtn.isConnected) {
+				return;
 			}
-			// Poll until Steam's loader settles. The loader zone (DIV.load_more_history_area)
-			// can STAY in the DOM after the last batch — so "loader alive" alone is not
-			// a reliable end signal. The real end: rows stopped growing while the loader
-			// is still there (clicking it no longer fetches anything).
-			startBtnLoading(loadMoreBtn);
-			let polls = 0;
-			let lastRowCount = -1;
-			let stableCount = 0;
-			const poll = (): void => {
-				if (!loadMoreBtn.isConnected) {
-					return; // summary got rebuilt, a fresh button took over
-				}
-				const rowCount = document.querySelectorAll('table.wallet_history_table tbody tr').length;
-				const loaderAlive = hasSteamLoadMore();
-				if (rowCount === lastRowCount) {
-					stableCount++;
-				} else {
-					stableCount = 0;
-				}
-				lastRowCount = rowCount;
-				console.log(
-					`[mcc] load-more poll: rows ${rowCount}, loader alive: ${loaderAlive}, stable ${stableCount}`,
-				);
-				// end: loader gone, OR rows unchanged across 3 consecutive polls
-				if (!loaderAlive || stableCount >= 3 || polls >= 20) {
-					if (!loaderAlive || stableCount >= 3) {
-						setButtonDone();
-					} else {
-						stopBtnLoading(loadMoreBtn);
-						loadMoreBtn.textContent = t('↓ Загрузить ещё транзакции', '↓ Load more transactions');
-					}
+			const rowCount = document.querySelectorAll('table.wallet_history_table tbody tr').length;
+			const loaderAlive = hasSteamLoadMore();
+			if (loaderAlive) {
+				clickSteamLoader();
+			}
+			// done when the loader is a ghost AND the row count stopped growing
+			if (rowCount === lastStepRowCount && (stableSteps >= 3 || !loaderAlive)) {
+				if (!loaderAlive || stableSteps >= 3) {
+					setButtonDone();
 					return;
 				}
-				polls++;
-				setTimeout(poll, 1000);
-			};
-			setTimeout(poll, 1500);
-		});
-	}
+			}
+			lastStepRowCount = rowCount;
+			stableSteps++;
+			setTimeout(step, 1200);
+		};
+		let lastStepRowCount = -1;
+		let stableSteps = 0;
+		setTimeout(step, 800);
+	};
 
-	const chart = document.createElement('div');
-	chart.style.cssText =
-		'display:flex;align-items:flex-end;gap:14px;height:130px;margin-top:14px;padding:8px 4px 0;border-top:1px solid rgba(140,160,190,.15);';
-	const maxTotal = Math.max(...years.map((y) => y.amount));
-	for (const y of years) {
-		const col = document.createElement('div');
-		col.style.cssText =
-			'flex:1;max-width:110px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;';
-		const amount = document.createElement('div');
-		amount.style.cssText = 'font-size:10.5px;color:#8f98a0;margin-bottom:4px;white-space:nowrap;';
-		amount.textContent = formatConverted(y.amount, y.currency);
-		const bar = document.createElement('div');
-		const barHeight = Math.max(4, Math.round((y.amount / maxTotal) * 78));
-		bar.style.cssText = `width:68%;min-width:26px;height:${barHeight}px;background:linear-gradient(180deg,#66c0f4 0%,#1a68a2 100%);border-radius:3px 3px 0 0;box-shadow:inset 0 1px 0 rgba(255,255,255,.3);transition:filter .12s ease;cursor:default;`;
-		bar.addEventListener('mouseenter', () => (bar.style.filter = 'brightness(1.25)'));
-		bar.addEventListener('mouseleave', () => (bar.style.filter = ''));
-		const yearLabel = document.createElement('div');
-		yearLabel.style.cssText = 'font-size:12px;color:#67c1f5;margin-top:5px;';
-		yearLabel.textContent = y.year;
-		col.appendChild(amount);
-		col.appendChild(bar);
-		col.appendChild(yearLabel);
-		chart.appendChild(col);
+	if (historyFullyLoaded || !hasSteamLoadMore()) {
+		setButtonDone(false);
+	} else {
+		loadAllBtn.textContent = t('↓ Загрузить всё', '↓ Load everything');
+		loadAllBtn.style.cssText =
+			'margin-top:16px;display:block;margin-left:auto;margin-right:auto;width:fit-content;padding:7px 18px;border-radius:999px;background:rgba(13,19,28,.7);color:#66c0f4;border:1px solid #2a475e;font-family:inherit;font-size:12.5px;font-weight:500;letter-spacing:-.01em;cursor:pointer;transition:background .12s ease,color .12s ease;-webkit-font-smoothing:antialiased;';
+		loadAllBtn.addEventListener('mouseenter', () => (loadAllBtn.style.background = '#2a475e'));
+		loadAllBtn.addEventListener('mouseleave', () => (loadAllBtn.style.background = 'rgba(13,19,28,.7)'));
+		loadAllBtn.addEventListener('click', () => {
+			runFullLoad();
+		});
 	}
 
 	box.appendChild(decor);
@@ -881,10 +1176,9 @@ async function buildHistorySummary(): Promise<void> {
 	box.appendChild(content);
 	content.appendChild(title);
 	content.appendChild(accent);
-	content.appendChild(grandLine);
-	content.appendChild(extraLines);
-	content.appendChild(chart);
-	content.appendChild(loadMoreBtn);
+	content.appendChild(selector);
+	content.appendChild(chartBox);
+	content.appendChild(loadAllBtn);
 
 	const container = document.querySelector('.accountbilling_content') ?? tables[0].parentElement;
 	if (container) {
@@ -905,6 +1199,19 @@ function injectStyle(): void {
 .mcc-check svg path{stroke-dasharray:26;stroke-dashoffset:26;animation:mcc-check-draw .7s cubic-bezier(.25,.1,.35,1) forwards;}
 .mcc-check.mcc-check-instant svg path{animation:none;stroke-dashoffset:0;}
 @keyframes mcc-check-draw{to{stroke-dashoffset:0;}}
+.mcc-year-select{background:rgba(13,19,28,.8);color:#c6d4df;border:1px solid #2a475e;border-radius:4px;padding:4px 10px;font-family:inherit;font-size:12.5px;font-weight:500;cursor:pointer;outline:none;-webkit-font-smoothing:antialiased;}
+.mcc-year-select:hover{border-color:#66c0f4;}
+.mcc-year-select option{background:#0d131c;color:#c6d4df;}
+.mcc-donut{position:relative;width:170px;height:170px;flex-shrink:0;}
+.mcc-donut svg{transform:rotate(-90deg);}
+.mcc-donut circle{transition:opacity .18s ease,stroke-width .18s ease;}
+.mcc-donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;padding:0 18px;}
+.mcc-cat-row{display:flex;align-items:center;gap:9px;padding:5px 0;font-size:13.5px;transition:opacity .18s ease;}
+.mcc-cat-dot{width:9px;height:9px;border-radius:3px;flex-shrink:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.25);}
+.mcc-cat-name{color:#c6d4df;font-weight:500;}
+.mcc-cat-amount{margin-left:auto;color:#8f98a0;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.mcc-saved-row{font-size:13.5px;font-weight:600;color:#a3d977;}
+.mcc-loadall-btn{position:relative;}
 .mcc-cursel{position:fixed;top:56px;right:16px;z-index:999999;background:linear-gradient(180deg,rgba(16,18,27,.72) 0%,rgba(38,46,68,.72) 100%);backdrop-filter:blur(16px) saturate(150%);-webkit-backdrop-filter:blur(16px) saturate(150%);border:1px solid rgba(140,160,190,.28);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.07);font-family:'Inter','Motiva Sans','Segoe UI',Arial,sans-serif;color:#c6d4df;width:290px;padding:12px;overflow:hidden;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;letter-spacing:-.01em;animation:mcc-in .22s cubic-bezier(.2,.7,.3,1);}
 @keyframes mcc-in{from{opacity:0;transform:translateY(-10px) scale(.97);}to{opacity:1;transform:none;}}
 @keyframes mcc-out{to{opacity:0;transform:translateY(-8px) scale(.97);}}

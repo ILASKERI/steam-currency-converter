@@ -27,7 +27,7 @@ const DEFAULT_SETTINGS: Settings = { enabled: true, targetCurrency: 'RUB', displ
 const CONVERTED_CLASS = 'mcc-converted';
 const MAX_TEXT_LENGTH = 80;
 const RATE_FAIL_TTL = 60_000;
-const MCC_VERSION = '1.2.0';
+const MCC_VERSION = '1.3.0';
 
 let cachedSettings: Settings = { ...DEFAULT_SETTINGS };
 const rateCache = new Map<string, number>();

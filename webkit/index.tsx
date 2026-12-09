@@ -566,6 +566,9 @@ function markFreeTooltip(node: Text): void {
 const HISTORY_MARKER = 'mcc-history-summary';
 let lastHistoryRowCount = 0;
 let lastHistorySettingsSig = '';
+// once ALL transactions are loaded, the loader is gone for good on this page —
+// remember it so a settings-triggered rebuild doesn't resurrect the button
+let historyFullyLoaded = false;
 
 interface YearTotal {
 	year: string;
@@ -578,6 +581,11 @@ async function buildHistorySummary(): Promise<void> {
 		return;
 	}
 	const rowCount = document.querySelectorAll('table.wallet_history_table tbody tr').length;
+	// Steam re-rendered a shorter table (new visit / filter change): the "fully loaded"
+	// state is stale, let the button be live again
+	if (historyFullyLoaded && rowCount < lastHistoryRowCount) {
+		historyFullyLoaded = false;
+	}
 	const existing = document.querySelector(`.${HISTORY_MARKER}`);
 	if (existing && rowCount === lastHistoryRowCount && settingsSignature(getSettings()) === lastHistorySettingsSig) {
 		return; // nothing new since the last build
@@ -730,14 +738,15 @@ async function buildHistorySummary(): Promise<void> {
 		});
 
 	const setButtonDone = (): void => {
-		loadMoreBtn.textContent = t('✓ Все транзакции загружены', '✓ All transactions loaded');
+		historyFullyLoaded = true;
+		loadMoreBtn.textContent = t('✓ Кошелёк рассказал всё', '✓ The wallet told everything');
 		loadMoreBtn.disabled = true;
 		loadMoreBtn.style.cssText =
 			'margin-top:12px;display:block;margin-left:auto;margin-right:auto;width:fit-content;padding:7px 18px;border-radius:999px;background:transparent;color:#8f98a0;border:1px solid rgba(143,152,160,.35);font-family:inherit;font-size:12.5px;font-weight:500;letter-spacing:-.01em;cursor:default;opacity:.75;-webkit-font-smoothing:antialiased;';
 	};
 
-	if (!hasSteamLoadMore()) {
-		// history came fully rendered, no lazy-loader on the page
+	if (historyFullyLoaded || !hasSteamLoadMore()) {
+		// fully loaded earlier on this page (loader zone stays in the DOM as a ghost)
 		setButtonDone();
 	} else {
 		loadMoreBtn.textContent = t('↓ Загрузить ещё транзакции', '↓ Load more transactions');

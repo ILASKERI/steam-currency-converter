@@ -737,13 +737,22 @@ async function buildHistorySummary(): Promise<void> {
 			);
 		});
 
-	const setButtonDone = (): void => {
+	const setButtonDone = (animate = true): void => {
 		historyFullyLoaded = true;
 		stopBtnLoading(loadMoreBtn);
-		loadMoreBtn.textContent = t('✓ Кошелёк рассказал всё', '✓ The wallet told everything');
 		loadMoreBtn.disabled = true;
 		loadMoreBtn.style.cssText =
 			'margin-top:12px;display:block;margin-left:auto;margin-right:auto;width:fit-content;padding:7px 18px;border-radius:999px;background:transparent;color:#8f98a0;border:1px solid rgba(143,152,160,.35);font-family:inherit;font-size:12.5px;font-weight:500;letter-spacing:-.01em;cursor:default;opacity:.75;-webkit-font-smoothing:antialiased;';
+		loadMoreBtn.textContent = '';
+		// animated check: SVG path draws itself with a stroke
+		const check = document.createElement('span');
+		check.className = animate ? 'mcc-check' : 'mcc-check mcc-check-instant';
+		check.innerHTML =
+			'<svg viewBox="0 0 16 16" width="13" height="13"><path d="M2.5 8.5 6 12 13.5 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+		const label = document.createElement('span');
+		label.textContent = t('Кошелёк рассказал всё', 'The wallet told everything');
+		loadMoreBtn.appendChild(check);
+		loadMoreBtn.appendChild(label);
 	};
 
 	// "loading" state: label + three dots bouncing in a wave
@@ -892,6 +901,12 @@ function injectStyle(): void {
 .mcc-loading-dot:nth-child(2){animation-delay:.15s;}
 .mcc-loading-dot:nth-child(3){animation-delay:.3s;}
 @keyframes mcc-dot-bounce{0%,60%,100%{transform:translateY(0);opacity:.4;}30%{transform:translateY(-5px);opacity:1;}}
+.mcc-check{display:inline-flex;align-items:center;justify-content:center;margin-right:7px;color:#a3d977;vertical-align:middle;line-height:1;}
+.mcc-check svg path{stroke-dasharray:20;stroke-dashoffset:20;animation:mcc-check-draw .45s cubic-bezier(.3,.9,.4,1) forwards;}
+.mcc-check.mcc-check-instant svg path{animation:none;stroke-dashoffset:0;}
+.mcc-check svg{animation:mcc-check-pop .3s ease-out .15s backwards;}
+@keyframes mcc-check-draw{to{stroke-dashoffset:0;}}
+@keyframes mcc-check-pop{from{transform:scale(.4);opacity:0;}to{transform:scale(1);opacity:1;}}
 .mcc-cursel{position:fixed;top:56px;right:16px;z-index:999999;background:linear-gradient(180deg,rgba(16,18,27,.72) 0%,rgba(38,46,68,.72) 100%);backdrop-filter:blur(16px) saturate(150%);-webkit-backdrop-filter:blur(16px) saturate(150%);border:1px solid rgba(140,160,190,.28);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.07);font-family:'Inter','Motiva Sans','Segoe UI',Arial,sans-serif;color:#c6d4df;width:290px;padding:12px;overflow:hidden;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;letter-spacing:-.01em;animation:mcc-in .22s cubic-bezier(.2,.7,.3,1);}
 @keyframes mcc-in{from{opacity:0;transform:translateY(-10px) scale(.97);}to{opacity:1;transform:none;}}
 @keyframes mcc-out{to{opacity:0;transform:translateY(-8px) scale(.97);}}

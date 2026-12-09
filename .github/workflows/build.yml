@@ -54,6 +54,10 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          # Tags like v1.3.1-beta.1 are pre-releases. The plugin's self-update reads the
+          # "latest" release, so a pre-release must never become it: stable users would be
+          # auto-updated to a beta.
+          prerelease: ${{ contains(github.ref_name, '-') }}
           files: |
             steam-currency-converter-*.zip
             steam-currency-converter-*.zip.sha256

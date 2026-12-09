@@ -739,10 +739,37 @@ async function buildHistorySummary(): Promise<void> {
 
 	const setButtonDone = (): void => {
 		historyFullyLoaded = true;
+		stopBtnLoading(loadMoreBtn);
 		loadMoreBtn.textContent = t('✓ Кошелёк рассказал всё', '✓ The wallet told everything');
 		loadMoreBtn.disabled = true;
 		loadMoreBtn.style.cssText =
 			'margin-top:12px;display:block;margin-left:auto;margin-right:auto;width:fit-content;padding:7px 18px;border-radius:999px;background:transparent;color:#8f98a0;border:1px solid rgba(143,152,160,.35);font-family:inherit;font-size:12.5px;font-weight:500;letter-spacing:-.01em;cursor:default;opacity:.75;-webkit-font-smoothing:antialiased;';
+	};
+
+	// "loading" state: label + three dots bouncing in a wave
+	let btnLoadingTimer: number | null = null;
+	const startBtnLoading = (btn: HTMLButtonElement): void => {
+		stopBtnLoading(btn);
+		btn.disabled = true;
+		btn.textContent = '';
+		const label = document.createElement('span');
+		const dots = document.createElement('span');
+		dots.className = 'mcc-loading-dots';
+		for (let i = 0; i < 3; i++) {
+			const dot = document.createElement('span');
+			dot.className = 'mcc-loading-dot';
+			dots.appendChild(dot);
+		}
+		label.textContent = t('загружаем', 'loading');
+		btn.appendChild(label);
+		btn.appendChild(dots);
+	};
+	const stopBtnLoading = (btn: HTMLButtonElement): void => {
+		if (btnLoadingTimer !== null) {
+			clearInterval(btnLoadingTimer);
+			btnLoadingTimer = null;
+		}
+		btn.disabled = false;
 	};
 
 	if (historyFullyLoaded || !hasSteamLoadMore()) {
@@ -776,7 +803,7 @@ async function buildHistorySummary(): Promise<void> {
 			// can STAY in the DOM after the last batch — so "loader alive" alone is not
 			// a reliable end signal. The real end: rows stopped growing while the loader
 			// is still there (clicking it no longer fetches anything).
-			loadMoreBtn.textContent = t('…загружаем', '…loading');
+			startBtnLoading(loadMoreBtn);
 			let polls = 0;
 			let lastRowCount = -1;
 			let stableCount = 0;
@@ -800,6 +827,7 @@ async function buildHistorySummary(): Promise<void> {
 					if (!loaderAlive || stableCount >= 3) {
 						setButtonDone();
 					} else {
+						stopBtnLoading(loadMoreBtn);
 						loadMoreBtn.textContent = t('↓ Загрузить ещё транзакции', '↓ Load more transactions');
 					}
 					return;
@@ -859,6 +887,11 @@ function injectStyle(): void {
 	const style = document.createElement('style');
 	style.textContent = `@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 .${CONVERTED_CLASS}{opacity:.65;font-size:.85em;margin-left:2px;white-space:nowrap;}
+.mcc-loading-dots{display:inline-flex;gap:3px;margin-left:6px;vertical-align:middle;line-height:1;}
+.mcc-loading-dot{width:4px;height:4px;border-radius:50%;background:#66c0f4;display:inline-block;animation:mcc-dot-bounce 1s ease-in-out infinite;}
+.mcc-loading-dot:nth-child(2){animation-delay:.15s;}
+.mcc-loading-dot:nth-child(3){animation-delay:.3s;}
+@keyframes mcc-dot-bounce{0%,60%,100%{transform:translateY(0);opacity:.4;}30%{transform:translateY(-5px);opacity:1;}}
 .mcc-cursel{position:fixed;top:56px;right:16px;z-index:999999;background:linear-gradient(180deg,rgba(16,18,27,.72) 0%,rgba(38,46,68,.72) 100%);backdrop-filter:blur(16px) saturate(150%);-webkit-backdrop-filter:blur(16px) saturate(150%);border:1px solid rgba(140,160,190,.28);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.07);font-family:'Inter','Motiva Sans','Segoe UI',Arial,sans-serif;color:#c6d4df;width:290px;padding:12px;overflow:hidden;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;letter-spacing:-.01em;animation:mcc-in .22s cubic-bezier(.2,.7,.3,1);}
 @keyframes mcc-in{from{opacity:0;transform:translateY(-10px) scale(.97);}to{opacity:1;transform:none;}}
 @keyframes mcc-out{to{opacity:0;transform:translateY(-8px) scale(.97);}}

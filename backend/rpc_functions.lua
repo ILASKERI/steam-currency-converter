@@ -156,12 +156,12 @@ end
 
 ---@ffi
 --- Check GitHub for the latest release tag (CSP blocks webkit fetches).
+--- Uses the releases page (HTML) instead of the REST API to avoid anonymous rate limits (60/h per IP).
 ---@return string latest version tag, empty string on failure
 function check_updates()
-	local res, err = http.get("https://api.github.com/repos/ILASKERI/steam-currency-converter/releases/latest", {
-		headers = { ["Accept"] = "application/vnd.github+json" },
+	local res, err = http.get("https://github.com/ILASKERI/steam-currency-converter/releases/latest", {
+		headers = { ["Accept"] = "text/html", ["User-Agent"] = "Mozilla/5.0 (Millennium steam-currency-converter)" },
 		timeout = 10,
-		user_agent = "steam-currency-converter-plugin",
 	})
 	if not res then
 		logger:error("check_updates: request failed: " .. tostring(err))
@@ -171,13 +171,16 @@ function check_updates()
 		logger:error("check_updates: status " .. tostring(res.status) .. " body: " .. tostring(res.body):sub(1, 200))
 		return ""
 	end
-	local ok, data = pcall(json.decode, res.body)
-	if not ok or type(data) ~= "table" or type(data.tag_name) ~= "string" then
-		logger:error("check_updates: bad JSON: " .. tostring(res.body):sub(1, 200))
+	local body = type(res.body) == "string" and res.body or ""
+	-- the page title is "<tag> · <repo>"; also /releases/tag/<tag> links appear in markup
+	local tag = body:match("<title>([%w%.%-]+)%s+·") or body:match("/releases/tag/(v[%w%.%-]+)")
+	if not tag then
+		logger:error("check_updates: could not parse tag from page (" .. #body .. " bytes)")
 		return ""
 	end
-	logger:info("check_updates: latest = " .. tostring(data.tag_name))
-	return data.tag_name
+	tag = tag:gsub("^v", "")
+	logger:info("check_updates: latest = " .. tag)
+	return tag
 end
 
 local UPDATE_FILES = {

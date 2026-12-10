@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steam Currency Converter — цены Steam в вашей валюте</title>
+<meta name="description" content="Бесплатный плагин для Millennium: показывает цены магазина Steam и баланс кошелька в выбранной валюте — тенге, рублях, долларах, евро и ещё 40+.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:title" content="Steam Currency Converter">
+<meta property="og:description" content="Цены Steam в вашей валюте. Бесплатный плагин для Millennium, 40+ валют.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="og.png">
+<meta property="og:locale" content="ru_RU">
+<link rel="alternate" hreflang="en" href="index.html">
+<link rel="alternate" hreflang="ru" href="index.ru.html">
+<meta name="theme-color" content="#0b1220">
+<link rel="stylesheet" href="style.css">
+<script>
+	// Классы появления добавляются здесь, до первой отрисовки, и только если работает JS.
+	// Без JavaScript ничего не скрыто.
+	document.documentElement.classList.add('js');
+</script>
+</head>
+<body>
+
+<div class="backdrop" aria-hidden="true">
+	<i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i>
+	<b class="s1">$</b><b class="s2">€</b><b class="s3">¥</b><b class="s4">₽</b>
+	<b class="s5">₸</b><b class="s6">£</b><b class="s7">₹</b><b class="s8">₩</b>
+</div>
+
+<header class="nav" id="nav">
+	<div class="wrap nav__inner">
+		<a class="brand" href="#top" aria-label="Steam Currency Converter, к началу страницы">
+			<img class="brand__mark" src="favicon.svg" width="26" height="26" alt="">
+			Steam Currency Converter
+		</a>
+		<nav class="nav__links" aria-label="Разделы">
+			<a href="#how">Как это работает</a>
+			<a href="#spend">Траты</a>
+			<a href="#install">Установка</a>
+		</nav>
+		<div class="nav__cta">
+			<a class="nav__lang" href="index.html" lang="en" hreflang="en">English</a>
+			<a class="btn btn--primary btn--sm" href="https://github.com/ILASKERI/steam-currency-converter/releases/latest">
+				<svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Скачать
+			</a>
+		</div>
+	</div>
+</header>
+
+<main id="top">
+
+	<!-- ============================== hero ============================== -->
+	<!-- Цена и есть герой. Не скриншот плагина, не карточка: само число,
+	     живое, пересчитанное под курсором. -->
+
+	<section class="hero">
+		<div class="wrap">
+
+			<p class="hero__kicker" data-intro>Steam показывает одну валюту. А вы думаете в другой.</p>
+
+			<h1 class="hero__title">
+				<span class="line"><span class="line__in">Любая цена Steam&nbsp;—</span></span>
+				<span class="line"><span class="line__in">в <em class="kw">вашей</em> валюте.</span></span>
+			</h1>
+
+			<div class="stage" data-intro-stage>
+				<p class="stage__what">Ведьмак 3: Дикая Охота, цена без скидки</p>
+
+				<p class="stage__from">
+					<span class="stage__cur">KZT</span>
+					<span class="stage__amount">15 999 ₸</span>
+				</p>
+
+				<p class="stage__arrow" aria-hidden="true">
+					<svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 4v14m0 0l-6-6m6 6l6-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+				</p>
+
+				<p class="stage__to">
+					<span class="stage__cur" id="conv-cur">RUB</span>
+					<span class="stage__amount stage__amount--live" id="conv">≈ 2 826,25 ₽</span>
+				</p>
+
+				<div class="currencies" role="tablist" aria-label="Целевая валюта">
+					<button type="button" role="tab" data-cur="RUB" aria-selected="true"><span class="currencies__sign">₽</span><span class="currencies__code">RUB</span></button>
+					<button type="button" role="tab" data-cur="USD" aria-selected="false"><span class="currencies__sign">$</span><span class="currencies__code">USD</span></button>
+					<button type="button" role="tab" data-cur="EUR" aria-selected="false"><span class="currencies__sign">€</span><span class="currencies__code">EUR</span></button>
+					<button type="button" role="tab" data-cur="KZT" aria-selected="false"><span class="currencies__sign">₸</span><span class="currencies__code">KZT</span></button>
+					<button type="button" role="tab" data-cur="GBP" aria-selected="false"><span class="currencies__sign">£</span><span class="currencies__code">GBP</span></button>
+					<button type="button" role="tab" data-cur="JPY" aria-selected="false"><span class="currencies__sign">¥</span><span class="currencies__code">JPY</span></button>
+				</div>
+
+				<div class="hero__actions" data-intro>
+					<a class="btn btn--primary" href="https://github.com/ILASKERI/steam-currency-converter/releases/latest">
+						<svg class="i" aria-hidden="true"><use href="#i-down"/></svg><span>Скачать</span>
+					</a>
+					<a class="btn btn--ghost" href="https://github.com/ILASKERI/steam-currency-converter" target="_blank" rel="noopener">
+						<svg class="i i--fill" aria-hidden="true"><use href="#i-github"/></svg><span>Исходный код на GitHub</span>
+					</a>
+				</div>
+
+				<p class="hero__fine" data-intro>Бесплатно, с открытым исходным кодом, лицензия GPL‑3.0. Нужен Steam с <a href="https://millennium.patch.sc/">Millennium</a>. Пример начинается с цены игры в Казахстане, без скидки; пересчёт — по пробному курсу. Цены Steam различаются по регионам.</p>
+			</div>
+
+		</div>
+	</section>
+
+	<!-- ============================== the point ============================== -->
+	<!-- Три факта, короткими фразами, без коробок вокруг. -->
+
+	<section class="points" id="how">
+		<div class="wrap points__grid">
+
+			<article class="point" data-reveal>
+				<h2>На <em class="kw">каждой</em> странице</h2>
+				<p>Магазин, корзина, список желаемого, ваш аккаунт. Где бы Steam ни показал цену, рядом появится пересчитанная — тем же голубым, что и в плагине.</p>
+				<div class="sample" aria-hidden="true">
+					<span class="sample__row"><span class="sample__game">Hollow Knight</span><span class="sample__price">4 100 ₸ <b>≈ 724,27 ₽</b></span></span>
+					<span class="sample__row"><span class="sample__game">ELDEN RING</span><span class="sample__price">17 999 ₸ <b>≈ 3 179,56 ₽</b></span></span>
+					<span class="sample__row"><span class="sample__game">Stardew Valley</span><span class="sample__price">2 400 ₸ <b>≈ 423,96 ₽</b></span></span>
+				</div>
+			</article>
+
+			<article class="point" data-reveal data-delay="0.1">
+				<h2>Переключение одной <em class="kw">клавишей</em></h2>
+				<p>Нажмите <kbd>Alt</kbd><kbd>C</kbd> в любом месте клиента. Выберите валюту, смените режим показа или выключите пересчёт. Панель запоминает, где вы её оставили.</p>
+				<figure class="shot">
+					<img src="panel.ru.png" width="324" height="466" alt="Панель Alt+C плагина Steam Currency Converter со списком валют" loading="lazy">
+				</figure>
+			</article>
+
+			<article class="point" data-reveal data-delay="0.2">
+				<h2>И <em class="kw">кошелёк</em> тоже</h2>
+				<p>Баланс рядом с аватаром пересчитывается вместе с магазином. А когда выходит новый релиз, он ставится одним нажатием в панели.</p>
+				<div class="wallet" aria-hidden="true">
+					<span class="wallet__label">Баланс кошелька</span>
+					<span class="wallet__sum"><s>12 450 ₸</s> <b>≈ 2 199,32 ₽</b></span>
+				</div>
+			</article>
+
+		</div>
+	</section>
+
+	<!-- ============================== spending ============================== -->
+	<!-- Широкая, тихая секция: слева круг, справа слова. -->
+
+	<section class="spend" id="spend">
+		<div class="wrap spend__grid">
+
+			<figure class="ring" data-reveal="zoom">
+				<svg class="donut" viewBox="0 0 320 320" width="300" height="300" role="img" aria-label="Пример сводки трат: 1 842 покупки с 2016 года">
+					<circle class="donut-track" cx="160" cy="160" r="80"/>
+					<circle class="donut-seg seg-games"  cx="160" cy="160" r="80"/>
+					<circle class="donut-seg seg-ingame" cx="160" cy="160" r="80"/>
+					<circle class="donut-seg seg-gifts"  cx="160" cy="160" r="80"/>
+					<text class="donut-total" x="160" y="158" text-anchor="middle">$1 962</text>
+					<text class="donut-sub" x="160" y="182" text-anchor="middle">1 842 покупки</text>
+					<text class="donut-since" x="160" y="200" text-anchor="middle">с 2016 года</text>
+				</svg>
+				<figcaption class="legend">
+					<span><i class="sw sw-games"></i>Игры и DLC</span>
+					<span><i class="sw sw-ingame"></i>Покупки в играх</span>
+					<span><i class="sw sw-gifts"></i>Подарки</span>
+				</figcaption>
+				<figcaption class="legend__note">Пример данных, в долларах США. Ваши настоящие цифры не покидают клиент Steam.</figcaption>
+			</figure>
+
+			<div class="spend__copy" data-reveal>
+				<p class="tag-beta">Бета</p>
+				<h2 class="h2">Знайте, <em class="kw">сколько</em><br>потратили</h2>
+				<p class="lead">Сводка поверх истории покупок: общая сумма и разбивка по играм, покупкам внутри игр и подаркам. Фильтр по году — или вся история одной кнопкой.</p>
+				<ul class="ticks">
+					<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Общая сумма с разбивкой по категориям</li>
+					<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Фильтр по году или за всё время</li>
+					<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Загружает всю историю сразу</li>
+				</ul>
+			</div>
+
+		</div>
+	</section>
+
+	<!-- ============================== install ============================== -->
+
+	<section class="install" id="install">
+		<div class="wrap">
+			<div class="install__card" data-reveal="zoom">
+				<div class="install__main">
+					<h2 class="h2">Работает<br>за <em class="kw">минуту</em></h2>
+					<ol class="steps">
+						<li><span class="steps__num">1</span><span class="steps__text">Скачайте плагин со страницы <a href="https://github.com/ILASKERI/steam-currency-converter/releases/latest">Releases</a> и распакуйте.</span></li>
+						<li><span class="steps__num">2</span><span class="steps__text">Скопируйте папку в каталог Millennium <code>plugins</code>.</span></li>
+						<li><span class="steps__num">3</span><span class="steps__text">Перезапустите Steam, включите плагин в настройках Millennium и перезапустите клиент ещё&nbsp;раз.</span></li>
+					</ol>
+					<ul class="paths">
+						<li><b>Windows</b><code>&lt;Steam&gt;\millennium\plugins\</code></li>
+						<li><b>Linux</b><code>~/.local/share/millennium/plugins/</code></li>
+					</ul>
+					<div class="install__actions">
+						<a class="btn btn--primary btn--lg" href="https://github.com/ILASKERI/steam-currency-converter/releases/latest">
+							<svg class="i" aria-hidden="true"><use href="#i-down"/></svg><span>Скачать последний релиз</span>
+						</a>
+						<a class="btn btn--ghost" href="https://github.com/ILASKERI/steam-currency-converter/releases" target="_blank" rel="noopener">Все версии</a>
+					</div>
+				</div>
+				<ul class="install__notes">
+					<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Millennium&nbsp;3.5.0 или новее</li>
+					<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>К каждой сборке публикуется контрольная сумма</li>
+					<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Бесплатно, с открытым кодом, GPL‑3.0</li>
+					<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Не связано с Valve или Steam</li>
+				</ul>
+			</div>
+		</div>
+	</section>
+
+	<!-- ============================== questions ============================== -->
+
+	<section class="faq" id="faq">
+		<div class="wrap wrap--narrow">
+			<h2 class="h2" data-reveal>Спрашивают до <em class="kw">установки</em></h2>
+			<div class="faq__list" data-reveal>
+				<details class="qa">
+					<summary>Это официальный продукт Valve?<span class="qa__icon"></span></summary>
+					<div class="qa__body"><p>Нет. Это сторонний плагин для <a href="https://millennium.patch.sc/">Millennium</a>, его делает один человек. Он не связан ни с Valve, ни со Steam и никогда не трогает ваш аккаунт. Плагин только читает цены, которые уже есть на странице, и переписывает их в окне клиента.</p></div>
+				</details>
+				<details class="qa">
+					<summary>Откуда берутся курсы валют?<span class="qa__icon"></span></summary>
+					<div class="qa__body"><p>С <a href="https://www.exchangerate-api.com/" target="_blank" rel="noopener">open.er-api.com</a>. Плагин забирает их раз в день и кэширует. Если сервис недоступен, пересчёт просто прекращается, а магазин работает как обычно.</p></div>
+				</details>
+				<details class="qa">
+					<summary>Плагин меняет то, сколько с меня списывает Steam?<span class="qa__icon"></span></summary>
+					<div class="qa__body"><p>Нет. Плагин лишь показывает пересчитанное число рядом с исходным. Реально списывается ровно то, что Steam насчитает в валюте вашего аккаунта. Пересчитанная цена — оценка по рыночному курсу, а не внутренний курс Steam.</p></div>
+				</details>
+				<details class="qa">
+					<summary>За это не забанят?<span class="qa__icon"></span></summary>
+					<div class="qa__body"><p>Плагин не отправляет запросов к Steam и ничего не меняет на серверах Steam. Это другой вид для чисел, которые уже на вашем экране — так же, как темы Millennium меняют вид клиента. Но это неофициальное ПО, так что решение вы принимаете сами.</p></div>
+				</details>
+				<details class="qa">
+					<summary>Цены перестали пересчитываться. Что делать?<span class="qa__icon"></span></summary>
+					<div class="qa__body"><p>Проверьте, что плагин включён в настройках Millennium и что <code>open.er-api.com</code> доступен (прокси, файрвол). Затем перезагрузите страницу магазина. Логи лежат в <code>&lt;Steam&gt;\millennium\logs\</code> и <code>&lt;Steam&gt;\logs\webhelper_js.txt</code>.</p></div>
+				</details>
+			</div>
+		</div>
+	</section>
+
+</main>
+
+<footer class="foot">
+	<div class="wrap foot__inner">
+		<p class="foot__brand"><img class="brand__mark" src="favicon.svg" width="22" height="22" alt="">Steam Currency Converter</p>
+		<p>Плагин для <a href="https://millennium.patch.sc/">Millennium</a>. Не связано с Valve и Steam.</p>
+		<p class="foot__links">
+			<a href="https://github.com/ILASKERI/steam-currency-converter">Исходный код</a>
+			<a href="https://github.com/ILASKERI/steam-currency-converter/issues">Проблемы</a>
+			<a href="https://github.com/ILASKERI/steam-currency-converter/releases">Релизы</a>
+			<span>GPL‑3.0</span>
+		</p>
+	</div>
+</footer>
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+	<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11m0 0l-5-5m5 5l5-5M5 20h14"/></symbol>
+	<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+	<symbol id="i-github" viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol>
+</svg>
+
+<script src="app.ru.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,538 @@
+/* Steam Currency Converter — landing page.
+   One idea carries the page: the price itself, live, in the middle of the screen.
+   Everything around it is quiet: deep night, acrylic, a lot of air, one cold accent. */
+
+/* Medeo Sans, from this site's own folder: fonts/MedeoSansVariable.woff2, licence in
+   fonts/OFL.txt (SIL Open Font License 1.1). It used to be fetched from the type maker's
+   server on every visit; now the page depends on no one else being up. */
+@font-face {
+	font-family: "Medeo Sans";
+	src: url("fonts/MedeoSansVariable.woff2") format("woff2");
+	font-weight: 100 900;
+	font-style: normal;
+	font-display: swap;
+}
+
+:root {
+	--night: #0b1220;
+	--night-deep: #070c16;
+	--ink: #b9c8d9;
+	--bright: #f3f7fb;
+	/* was #6f8096: on the glass panes it fell to 4.18:1, just under the 4.5 a small text needs */
+	--mute: #7a8ba1;
+
+	--glass: rgba(255, 255, 255, .045);
+	--glass-top: rgba(255, 255, 255, .1);
+	--edge: rgba(190, 220, 255, .14);
+
+	--ice: #6cc5f5;
+	--spark: #ff8a3d;
+	--leaf: #8bc53f;
+
+	--font: "Medeo Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+	--wrap: 1120px;
+	--ease: cubic-bezier(.2, .7, .2, 1);
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+	margin: 0;
+	background: var(--night);
+	color: var(--ink);
+	font-family: var(--font);
+	font-size: 17px;
+	line-height: 1.6;
+	/* Medeo's second axis: the browser picks the optical size from the font size, so
+	   headings get the tight display cut and small text the roomier text cut */
+	font-optical-sizing: auto;
+	/* proportional figures for reading; prices switch to tabular ones where they change */
+	font-variant-numeric: proportional-nums;
+	-webkit-font-smoothing: antialiased;
+	overflow-x: hidden;
+	position: relative;
+}
+
+a { color: var(--ice); text-decoration: none; }
+a:hover { color: var(--bright); }
+
+/* Key words. One per heading, rarely two: the word the heading is about. The colour is the
+   one the converted price wears, so a key word and a price read as the same kind of thing.
+   <em> keeps its emphasis without styles; with them it is colour only, never italic. */
+.kw { font-style: normal; color: var(--ice); }
+
+code, kbd {
+	font-family: Consolas, "Cascadia Mono", monospace;
+	font-size: .86em;
+	background: rgba(255, 255, 255, .07);
+	padding: 2px 7px;
+	border-radius: 5px;
+	color: #dce8f3;
+}
+kbd { margin: 0 2px; border: 1px solid var(--edge); }
+
+:focus-visible { outline: 2px solid var(--ice); outline-offset: 3px; border-radius: 4px; }
+
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.i { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.i--fill { fill: currentColor; stroke: none; }
+
+.wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 32px; }
+.wrap--narrow { max-width: 800px; }
+
+/* ---------- the backdrop ---------- */
+/* Currency signs, large and faint, drifting slowly. Under them a few soft lights so the
+   acrylic panes always have something bright to show through. */
+
+.backdrop {
+	position: absolute; inset: 0; z-index: -2;
+	overflow: hidden;
+	background: radial-gradient(110% 50% at 50% 0%, #142238 0%, var(--night) 48%, var(--night-deep) 100%);
+}
+.backdrop i {
+	position: absolute;
+	display: block;
+	border-radius: 50%;
+	will-change: transform;
+}
+.backdrop .l1 { width: 56vw; height: 56vw; left: -14vw; top: -16vw; background: radial-gradient(closest-side, rgba(82, 170, 235, .42), rgba(82, 170, 235, 0) 72%); }
+.backdrop .l2 { width: 46vw; height: 46vw; right: -12vw; top: 4vh;  background: radial-gradient(closest-side, rgba(255, 138, 61, .3),  rgba(255, 138, 61, 0) 72%); }
+.backdrop .l3 { width: 66vw; height: 66vw; left: 6vw;  top: 300vh; background: radial-gradient(closest-side, rgba(176, 96, 255, .3),  rgba(176, 96, 255, 0) 72%); }
+.backdrop .l4 { width: 60vw; height: 60vw; right: -8vw; top: 470vh; background: radial-gradient(closest-side, rgba(82, 200, 220, .3),  rgba(82, 200, 220, 0) 72%); }
+
+.backdrop b {
+	position: absolute;
+	display: block;
+	width: 1em;
+	line-height: 1;
+	font-family: "Medeo Sans", "Segoe UI", Arial, sans-serif;
+	font-weight: 800;
+	font-style: normal;
+	text-decoration: none;
+	opacity: .1;
+	user-select: none;
+	pointer-events: none;
+	will-change: transform;
+	text-shadow: 0 0 70px currentColor;
+}
+.backdrop .s1 { left: -5vw;  top: 14vh;  font-size: 40vw; color: #6cc5f5; animation: float-a 38s ease-in-out infinite alternate; }
+.backdrop .s2 { right: 2vw;  top: 44vh;  font-size: 15vw; color: #ff8a3d; animation: float-b 29s ease-in-out infinite alternate; }
+.backdrop .s3 { left: 12vw;  top: 168vh; font-size: 22vw; color: #9a78ff; animation: float-c 43s ease-in-out infinite alternate; }
+.backdrop .s4 { right: -6vw; top: 150vh; font-size: 30vw; color: #6cc5f5; animation: float-a 47s ease-in-out infinite alternate-reverse; }
+.backdrop .s5 { left: -4vw;  top: 318vh; font-size: 18vw; color: #ff8a3d; animation: float-b 33s ease-in-out infinite alternate-reverse; }
+.backdrop .s6 { right: 8vw;  top: 372vh; font-size: 12vw; color: #6cc5f5; animation: float-c 27s ease-in-out infinite alternate; }
+.backdrop .s7 { left: 4vw;   top: 470vh; font-size: 20vw; color: #9a78ff; animation: float-a 35s ease-in-out infinite alternate; }
+.backdrop .s8 { right: -3vw; top: 512vh; font-size: 16vw; color: #ff8a3d; animation: float-b 31s ease-in-out infinite alternate-reverse; }
+
+@keyframes float-a {
+	from { transform: translate3d(0, 0, 0) rotate(-10deg); }
+	50%  { transform: translate3d(4vw, -5vh, 0) rotate(-3deg); }
+	to   { transform: translate3d(7vw, 4vh, 0) rotate(-13deg); }
+}
+@keyframes float-b {
+	from { transform: translate3d(0, 0, 0) rotate(12deg); }
+	50%  { transform: translate3d(-5vw, 6vh, 0) rotate(5deg); }
+	to   { transform: translate3d(-8vw, -4vh, 0) rotate(15deg); }
+}
+@keyframes float-c {
+	from { transform: translate3d(0, 0, 0) rotate(-18deg) scale(.96); }
+	50%  { transform: translate3d(3vw, 5vh, 0) rotate(-7deg) scale(1.04); }
+	to   { transform: translate3d(-3vw, -5vh, 0) rotate(-22deg) scale(1); }
+}
+
+/* ---------- navigation ---------- */
+
+.nav {
+	position: sticky; top: 0; z-index: 20;
+	background: rgba(11, 18, 32, .35);
+	backdrop-filter: blur(18px) saturate(1.4);
+	-webkit-backdrop-filter: blur(18px) saturate(1.4);
+	border-bottom: 1px solid transparent;
+	transition: background-color .3s ease, border-color .3s ease;
+}
+.nav.is-stuck { background: rgba(8, 13, 23, .66); border-color: var(--edge); }
+
+.nav__inner { display: flex; align-items: center; justify-content: space-between; gap: 20px; height: 66px; }
+
+.brand { display: inline-flex; align-items: center; gap: 11px; color: var(--bright); font-weight: 700; font-size: 15px; }
+.brand:hover { color: var(--bright); }
+/* The mark, the same drawing as the tab icon: a price, and beside it the same price in
+   another currency. Its plate is the page's own night, so on the page only the two prices
+   and the link between them are seen. */
+.brand__mark { display: block; width: 26px; height: 26px; flex: none; border-radius: 8px; }
+
+.nav__links { display: flex; gap: 28px; }
+.nav__links a { color: var(--ink); font-size: 14px; font-weight: 500; }
+.nav__links a:hover { color: var(--bright); }
+
+.nav__cta { display: flex; align-items: center; gap: 20px; }
+.nav__lang { color: var(--mute); font-size: 14px; font-weight: 500; }
+.nav__lang:hover { color: var(--ice); }
+
+/* ---------- buttons ---------- */
+
+.btn {
+	position: relative;
+	display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+	padding: 13px 26px;
+	border: 1px solid transparent; border-radius: 999px;
+	font-size: 15.5px; font-weight: 700; white-space: nowrap;
+	cursor: pointer;
+	transition: transform .12s ease, box-shadow .25s ease, background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+.btn::after {
+	content: ""; position: absolute; inset: 0 0 auto 0; height: 52%;
+	background: linear-gradient(180deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0));
+	pointer-events: none;
+	/* the top half of the pill: exactly the button's own radius on top, flat underneath.
+	   A radius of its own (999px) would not match the button and show dark corners */
+	border-radius: inherit;
+	border-bottom-left-radius: 0;
+	border-bottom-right-radius: 0;
+}
+.btn--sm { padding: 9px 18px; font-size: 14px; }
+.btn--lg { padding: 16px 34px; font-size: 17px; }
+.btn--primary {
+	background: linear-gradient(180deg, #8ad6fb 0%, #4fb3ea 100%);
+	color: #06202f;
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 -1px 0 rgba(0, 0, 0, .12), 0 12px 30px -10px rgba(108, 197, 245, .8);
+}
+.btn--primary:hover { background: linear-gradient(180deg, #9cdffc 0%, #5dbcef 100%); color: #06202f; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .65), 0 16px 36px -10px rgba(108, 197, 245, .95), 0 0 40px -8px rgba(108, 197, 245, .5); transform: translateY(-1px); }
+.btn--ghost {
+	background: var(--glass);
+	border-color: var(--edge);
+	color: var(--bright);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08);
+	-webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+.btn--ghost:hover { border-color: rgba(140, 205, 250, .5); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 0 26px -8px rgba(108, 197, 245, .45); transform: translateY(-1px); }
+.btn:active { transform: translateY(1px); box-shadow: none; }
+
+/* ---------- hero: the price is the hero ---------- */
+
+.hero { padding: 92px 0 104px; text-align: center; }
+
+.hero__kicker { margin: 0 0 22px; font-size: 17px; font-weight: 500; color: var(--mute); }
+
+.hero__title {
+	margin: 0 auto 76px;
+	max-width: 15em;
+	color: var(--bright);
+	font-size: clamp(34px, 5vw, 58px);
+	line-height: 1.14;
+	font-weight: 800;
+	letter-spacing: normal;
+}
+
+/* The mask hides a line only while it rises into view. It is open on all four sides:
+   the only thing that must be clipped is a line still on its way up from below, and that
+   is handled by the parent's padding, not by cutting into the glyphs. Descenders (g, y, p,
+   у, р) and the period stay whole. */
+.line { display: block; overflow: hidden; padding-bottom: .14em; margin-bottom: -.14em; }
+.line__in { display: block; }
+
+.stage {
+	position: relative;
+	max-width: 860px;
+	margin: 0 auto;
+	padding: 58px 40px 50px;
+	border: 1px solid var(--edge);
+	border-radius: 32px;
+	background:
+		radial-gradient(90% 70% at 50% 0%, rgba(108, 197, 245, .13), rgba(108, 197, 245, 0) 70%),
+		linear-gradient(180deg, var(--glass-top) 0%, rgba(255, 255, 255, 0) 22%),
+		var(--glass);
+	-webkit-backdrop-filter: blur(28px) saturate(1.5);
+	backdrop-filter: blur(28px) saturate(1.5);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, .18),
+		inset 0 -1px 0 rgba(0, 0, 0, .25),
+		0 40px 90px -30px rgba(0, 0, 0, .8),
+		0 0 80px -24px rgba(108, 197, 245, .4);
+}
+
+.stage__what { margin: 0 0 30px; font-size: 15px; font-weight: 600; color: var(--mute); }
+
+.stage__from, .stage__to {
+	display: flex; align-items: baseline; justify-content: center; gap: 18px;
+	margin: 0;
+	/* Medeo Sans keeps its figures tabular on request: digits line up, and the price
+	   does not twitch when the currency changes */
+	font-variant-numeric: tabular-nums;
+}
+.stage__cur { font-size: 14px; font-weight: 700; color: var(--mute); letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+.stage__amount { color: var(--mute); font-size: 40px; font-weight: 500; letter-spacing: 0; text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: rgba(185, 200, 217, .5); }
+
+.stage__arrow { margin: 18px 0 20px; color: var(--ice); opacity: .7; line-height: 0; }
+
+.stage__amount--live {
+	display: inline-block;
+	color: var(--ice);
+	font-size: clamp(58px, 9vw, 96px);
+	font-weight: 800;
+	/* no tracking of our own: the optical-size axis already tightens a large figure.
+	   Tabular figures keep every digit the same width, so the number does not twitch
+	   when the currency changes */
+	letter-spacing: normal;
+	line-height: 1.12;
+	font-variant-numeric: tabular-nums;
+	/* a price is one piece: no line may ever start with a lone currency sign */
+	white-space: nowrap;
+	text-decoration: none;
+	text-shadow: 0 0 50px rgba(108, 197, 245, .55), 0 0 120px rgba(108, 197, 245, .3);
+	transform: translateY(0);
+	transition: transform 160ms cubic-bezier(.4, 0, .2, 1), opacity 160ms ease;
+}
+.stage__amount--live.is-out { transform: translateY(-16px); opacity: 0; }
+.stage__amount--live.is-in { animation: price-in 200ms cubic-bezier(.2, .8, .3, 1) both; }
+
+@keyframes price-in {
+	from { transform: translateY(20px); opacity: 0; }
+	to { transform: translateY(0); opacity: 1; }
+}
+
+.currencies {
+	display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+	margin: 46px auto 0;
+	padding: 7px;
+	border: 1px solid var(--edge); border-radius: 999px;
+	background: rgba(5, 9, 17, .45);
+	-webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07);
+}
+.currencies button {
+	display: inline-flex; align-items: center; gap: 8px;
+	padding: 11px 18px;
+	border: 1px solid transparent; border-radius: 999px;
+	background: transparent;
+	color: var(--ink);
+	font-family: inherit; font-size: 14.5px; font-weight: 700;
+	cursor: pointer;
+	transition: background-color .15s ease, color .15s ease, box-shadow .15s ease, transform .1s ease;
+}
+.currencies__sign { font-size: 16px; opacity: .75; }
+.currencies button:hover { color: var(--bright); background: rgba(255, 255, 255, .06); }
+.currencies button[aria-selected="true"] {
+	background: rgba(108, 197, 245, .16);
+	border-color: rgba(108, 197, 245, .45);
+	color: var(--bright);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 0 22px -6px rgba(108, 197, 245, .6);
+}
+.currencies button[aria-selected="true"] .currencies__sign { opacity: 1; color: var(--ice); }
+.currencies button:active { transform: scale(.97); }
+
+.hero__actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; margin-top: 40px; }
+.hero__fine { max-width: 36em; margin: 26px auto 0; font-size: 13px; color: var(--mute); }
+.hero__fine a { color: var(--ink); text-decoration: underline; text-decoration-color: rgba(185, 200, 217, .35); }
+
+/* ---------- three points, no boxes ---------- */
+
+.points { padding: 40px 0 120px; }
+.points__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 64px 48px; }
+
+.point h2 { margin: 0 0 14px; color: var(--bright); font-size: 24px; font-weight: 800; letter-spacing: normal; line-height: 1.26; }
+.point p { margin: 0 0 26px; font-size: 16px; color: var(--ink); }
+
+.sample { display: flex; flex-direction: column; border-top: 1px solid var(--edge); }
+.sample__row { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 13px 2px; border-bottom: 1px solid var(--edge); font-size: 14.5px; }
+.sample__game { color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sample__price { color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap; font-feature-settings: "tnum"; }
+.sample__price b { color: var(--ice); font-weight: 700; }
+
+.shot { margin: 0; }
+.shot img {
+	display: block; width: 100%; max-width: 320px; height: auto;
+	border: 1px solid var(--edge); border-radius: 16px;
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 24px 50px -22px rgba(0, 0, 0, .8);
+	transition: transform .35s var(--ease), box-shadow .35s ease;
+}
+.shot:hover img { transform: translateY(-5px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 30px 60px -22px rgba(0, 0, 0, .9), 0 0 40px -14px rgba(108, 197, 245, .35); }
+
+.wallet { display: flex; flex-direction: column; gap: 8px; padding: 18px 20px; border: 1px solid var(--edge); border-radius: 14px; background: var(--glass); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); font-variant-numeric: tabular-nums; }
+.wallet__label { font-size: 12.5px; font-weight: 700; color: var(--mute); letter-spacing: .03em; }
+.wallet__sum { font-size: 21px; font-weight: 600; color: var(--mute); }
+.wallet__sum s { text-decoration-color: rgba(185, 200, 217, .4); margin-right: 8px; }
+.wallet__sum b { color: var(--ice); font-weight: 800; }
+
+/* ---------- spending ---------- */
+
+.spend { padding: 120px 0; border-top: 1px solid var(--edge); border-bottom: 1px solid var(--edge); background: rgba(255, 255, 255, .015); }
+.spend__grid { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 80px; align-items: center; }
+.spend__copy { max-width: 30em; }
+
+.ring { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+
+.donut { --track: 502.65px; overflow: visible; filter: drop-shadow(0 0 30px rgba(108, 197, 245, .25)); }
+.donut-track { fill: none; stroke: rgba(255, 255, 255, .07); stroke-width: 30; }
+.donut-seg { fill: none; stroke-width: 30; stroke-linecap: butt; }
+.donut-total { fill: var(--bright); font-size: 32px; font-weight: 800; letter-spacing: normal; font-variant-numeric: tabular-nums; }
+.donut-sub { fill: var(--ink); font-size: 13.5px; font-weight: 500; }
+.donut-since { fill: var(--mute); font-size: 13.5px; }
+
+/* --- segment geometry (generated from the example data, R=80, C=502.65) --- */
+.donut-seg { --len: 0px; stroke-dasharray: 0 var(--track); }
+.seg-games { --len: 332.50px; stroke: #66c0f4; stroke-dashoffset: 0.00px; transform: rotate(-90deg); transform-origin: 160px 160px; }
+.seg-ingame { --len: 120.50px; stroke: #ffcf70; stroke-dashoffset: -336.69px; transform: rotate(-90deg); transform-origin: 160px 160px; }
+.seg-gifts { --len: 37.08px; stroke: #a955d6; stroke-dashoffset: -461.38px; transform: rotate(-90deg); transform-origin: 160px 160px; }
+
+.legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
+.legend > span { transition: color .2s ease, opacity .2s ease; cursor: default; }
+.legend.has-hot > span:not(.is-hot) { opacity: .4; }
+.legend > span.is-hot { color: var(--bright); }
+.legend__note { margin: 0; font-size: 12.5px; color: var(--mute); text-align: center; max-width: 22em; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; }
+.sw-games { background: #6cc5f5; }
+.sw-ingame { background: #ffcf70; }
+.sw-gifts { background: #b060ff; }
+
+.tag-beta { display: inline-block; margin: 0 0 16px; padding: 4px 12px; border: 1px solid rgba(255, 138, 61, .5); border-radius: 999px; color: var(--spark); font-size: 12.5px; font-weight: 700; }
+
+.h2 { margin: 0 0 18px; color: var(--bright); font-size: clamp(32px, 4.2vw, 50px); line-height: 1.16; font-weight: 800; letter-spacing: normal; }
+.lead { margin: 0 0 28px; font-size: 18.5px; line-height: 1.6; color: var(--ink); max-width: 27em; }
+
+.ticks { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.ticks li { display: flex; align-items: center; gap: 12px; font-size: 16px; color: var(--bright); font-weight: 600; }
+.ticks .i { color: var(--ice); }
+
+/* ---------- install ---------- */
+
+.install { padding: 120px 0; }
+
+.install__card {
+	display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, .65fr);
+	border: 1px solid var(--edge); border-radius: 28px; overflow: hidden;
+	background: linear-gradient(180deg, var(--glass-top) 0%, rgba(255, 255, 255, 0) 20%), var(--glass);
+	-webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 30px 70px -30px rgba(0, 0, 0, .8);
+}
+.install__main { padding: 56px 60px; }
+
+.steps { display: flex; flex-direction: column; gap: 16px; margin: 0 0 30px; padding: 0; list-style: none; max-width: 34em; }
+.steps li { display: flex; align-items: flex-start; gap: 16px; font-size: 17px; line-height: 1.5; }
+/* the number is one flex item, the whole sentence is the other. Left loose, the text, the
+   link and the <code> inside the item become three flex items and stand side by side */
+.steps__text { flex: 1; min-width: 0; }
+.steps__num { flex: none; display: grid; place-items: center; width: 30px; height: 30px; margin-top: 0; border-radius: 50%; background: rgba(108, 197, 245, .14); border: 1px solid rgba(108, 197, 245, .4); color: var(--ice); font-size: 14px; font-weight: 800; }
+.steps a { font-weight: 700; text-decoration: underline; text-decoration-color: rgba(108, 197, 245, .4); }
+
+.paths { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0 0 34px; padding: 0; list-style: none; font-size: 13.5px; }
+.paths li { display: flex; align-items: baseline; gap: 10px; }
+.paths b { color: var(--mute); font-weight: 700; }
+.paths code { white-space: nowrap; }
+
+.install__actions { display: flex; flex-wrap: wrap; gap: 12px; }
+
+.install__notes {
+	display: flex; flex-direction: column; justify-content: center; gap: 16px;
+	margin: 0; padding: 56px 48px;
+	border-left: 1px solid var(--edge);
+	background: rgba(0, 0, 0, .18);
+	list-style: none;
+	font-size: 15px; font-weight: 600; color: var(--ink);
+}
+.install__notes li { display: flex; align-items: flex-start; gap: 12px; }
+.install__notes .i { color: var(--leaf); margin-top: 3px; }
+
+/* ---------- questions ---------- */
+
+.faq { padding: 20px 0 130px; }
+.faq .h2 { margin-bottom: 34px; }
+
+.faq__list { border-top: 1px solid var(--edge); }
+.qa { border-bottom: 1px solid var(--edge); }
+.qa summary { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 24px 4px; color: var(--bright); font-size: 18px; font-weight: 700; letter-spacing: normal; cursor: pointer; list-style: none; }
+.qa summary::-webkit-details-marker { display: none; }
+.qa summary:hover { color: var(--ice); }
+.qa__icon { position: relative; flex: none; width: 26px; height: 26px; border: 1px solid var(--edge); border-radius: 50%; }
+.qa__icon::before, .qa__icon::after { content: ""; position: absolute; left: 50%; top: 50%; width: 11px; height: 1.5px; margin: -.75px 0 0 -5.5px; background: var(--ice); transition: transform .3s var(--ease); }
+.qa__icon::after { transform: rotate(90deg); }
+.qa[open] .qa__icon::after { transform: rotate(0deg); }
+.qa__body { padding: 0 4px 26px; font-size: 16.5px; }
+.qa__body p { margin: 0; max-width: 40em; }
+
+/* ---------- footer ---------- */
+
+.foot { border-top: 1px solid var(--edge); }
+.foot__inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 32px; padding-top: 30px; padding-bottom: 40px; font-size: 13.5px; color: var(--mute); }
+.foot p { margin: 0; }
+.foot__brand { display: inline-flex; align-items: center; gap: 10px; color: var(--bright); font-weight: 700; font-size: 14px; }
+.foot__brand .brand__mark { width: 22px; height: 22px; border-radius: 7px; }
+.foot__links { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+.foot a:hover { color: var(--ice); }
+
+/* ---------- motion ---------- */
+/* Nothing here hides content on its own. Every hidden state sits behind the "js" class
+   on <html> or behind a class that app.js sets itself, so the page is complete without JS. */
+
+.js .line__in { transform: translateY(110%); }
+.js.is-ready .line__in { transform: none; transition: transform .9s var(--ease); }
+.js.is-ready .line:nth-child(2) .line__in { transition-delay: .09s; }
+
+.js [data-intro] { opacity: 0; transform: translateY(16px); }
+.js.is-ready [data-intro] { opacity: 1; transform: none; transition: opacity .6s ease, transform .6s var(--ease); }
+.js.is-ready .hero__kicker { transition-delay: 0s; }
+.js.is-ready .hero__actions { transition-delay: .5s; }
+.js.is-ready .hero__fine { transition-delay: .6s; }
+
+.js [data-intro-stage] { opacity: 0; transform: translateY(28px) scale(.98); }
+.js.is-ready [data-intro-stage] { opacity: 1; transform: none; transition: opacity .9s ease .3s, transform .9s var(--ease) .3s; }
+
+.js [data-reveal] { opacity: 0; transform: translateY(28px); }
+.js [data-reveal="zoom"] { transform: scale(.95); }
+.js [data-reveal].is-in { opacity: 1; transform: none; transition: opacity .7s ease, transform .7s var(--ease); }
+.js [data-reveal].is-in[data-delay="0.1"] { transition-delay: .1s; }
+.js [data-reveal].is-in[data-delay="0.2"] { transition-delay: .2s; }
+
+.donut-seg { stroke-dasharray: var(--len) var(--track); transition: stroke-dasharray 1.1s cubic-bezier(.3, .7, .2, 1), opacity .25s ease, stroke-width .25s ease; }
+/* armed = emptied for the moment it scrolls into view; drawn = painted again */
+.donut.is-armed .donut-seg { stroke-dasharray: 0 var(--track); }
+.donut.is-armed.is-drawn .donut-seg { stroke-dasharray: var(--len) var(--track); }
+.donut.has-hot .donut-seg:not(.is-hot) { opacity: .28; }
+.donut-seg.is-hot { stroke-width: 36; }
+
+/* ---------- narrow screens ---------- */
+
+@media (max-width: 980px) {
+	.hero { padding-top: 60px; padding-bottom: 80px; }
+	.hero__title { margin-bottom: 52px; }
+	.points__grid { grid-template-columns: minmax(0, 1fr); gap: 56px; }
+	.spend__grid { grid-template-columns: minmax(0, 1fr); gap: 48px; }
+	.spend { padding: 88px 0; }
+	.install { padding: 88px 0; }
+	.install__card { grid-template-columns: minmax(0, 1fr); }
+	.install__main { padding: 40px 28px; }
+	.install__notes { padding: 32px 28px; border-left: 0; border-top: 1px solid var(--edge); }
+	.nav__links { display: none; }
+	.lead { max-width: none; }
+}
+
+@media (max-width: 600px) {
+	.wrap { padding: 0 20px; }
+	/* the brand keeps one line: the row has a fixed height, and a name that wraps pushes
+	   the button down out of it */
+	.nav__inner { height: 58px; gap: 12px; }
+	.nav__lang { display: none; }
+	.brand { font-size: 14px; white-space: nowrap; min-width: 0; }
+	.nav__cta { gap: 0; }
+	.btn--sm { padding: 9px 16px; }
+	.stage { padding: 40px 18px 36px; border-radius: 24px; }
+	.stage__from, .stage__to { flex-direction: column; align-items: center; gap: 6px; }
+	/* the widest price of the demo ("≈ 23 043,90 ₸") is 6.4 em wide. In the 312px a 390px
+	   phone leaves inside the pane that is a 48px figure, and 37px on a 320px phone.
+	   11.2vw gives 43px and 35px there: one line, with a margin, on both */
+	.stage__amount--live { font-size: clamp(34px, 11.2vw, 44px); }
+	.currencies button { padding: 10px 13px; }
+	.currencies button .currencies__code { display: none; }
+	.hero__actions .btn { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html { scroll-behavior: auto; }
+	.js .line__in, .js [data-intro], .js [data-intro-stage], .js [data-reveal] { opacity: 1; transform: none; transition: none; }
+	.backdrop b, .ribbon__track { animation: none; }
+	.donut.is-armed .donut-seg { stroke-dasharray: var(--len) var(--track); }
+	.donut-seg, .stage__amount--live, .shot img, .btn { transition: none; }
+	* { animation: none !important; }
+}

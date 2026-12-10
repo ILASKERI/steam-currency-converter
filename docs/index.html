@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steam Currency Converter — see Steam prices in your own currency</title>
+<meta name="description" content="A free Millennium plugin that shows Steam store prices and your wallet balance in the currency of your choice: USD, EUR, RUB, KZT and 40+ more.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:title" content="Steam Currency Converter">
+<meta property="og:description" content="See every Steam price in your own currency. Free Millennium plugin, 40+ currencies.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="og.png">
+<meta name="theme-color" content="#0b1220">
+<link rel="stylesheet" href="style.css">
+<script>
+	// The reveal classes are added here, before first paint, and only when JS runs.
+	// Without JavaScript nothing is ever hidden.
+	document.documentElement.classList.add('js');
+</script>
+</head>
+<body>
+
+<div class="backdrop" aria-hidden="true">
+	<i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i>
+	<b class="s1">$</b><b class="s2">€</b><b class="s3">¥</b><b class="s4">₽</b>
+	<b class="s5">₸</b><b class="s6">£</b><b class="s7">₹</b><b class="s8">₩</b>
+</div>
+
+<header class="nav" id="nav">
+	<div class="wrap nav__inner">
+		<a class="brand" href="#top" aria-label="Steam Currency Converter, back to top">
+			<img class="brand__mark" src="favicon.svg" width="26" height="26" alt="">
+			Steam Currency Converter
+		</a>
+		<nav class="nav__links" aria-label="Sections">
+			<a href="#how">How it works</a>
+			<a href="#spend">Spending</a>
+			<a href="#install">Install</a>
+		</nav>
+		<div class="nav__cta">
+			<a class="nav__lang" href="index.ru.html" lang="ru">Русский</a>
+			<a class="btn btn--primary btn--sm" href="https://github.com/ILASKERI/steam-currency-converter/releases/latest">
+				<svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Download
+			</a>
+		</div>
+	</div>
+</header>
+
+<main id="top">
+
+	<!-- ============================== hero ============================== -->
+	<!-- The price is the hero. Not a screenshot of the plugin, not a card: the number
+	     itself, live, recalculated under the pointer. -->
+
+	<section class="hero">
+		<div class="wrap">
+
+			<p class="hero__kicker" data-intro>Steam shows one currency. You think in <em class="kw">another</em>.</p>
+
+			<h1 class="hero__title">
+				<span class="line"><span class="line__in">See every Steam <em class="kw">price</em></span></span>
+				<span class="line"><span class="line__in">in your own <em class="kw">currency</em>.</span></span>
+			</h1>
+
+			<div class="stage" data-intro-stage>
+				<p class="stage__what">The Witcher 3: Wild Hunt, list price</p>
+
+				<p class="stage__from">
+					<span class="stage__cur">USD</span>
+					<span class="stage__amount">$49.99</span>
+				</p>
+
+				<p class="stage__arrow" aria-hidden="true">
+					<svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 4v14m0 0l-6-6m6 6l6-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+				</p>
+
+				<p class="stage__to">
+					<span class="stage__cur" id="conv-cur">RUB</span>
+					<span class="stage__amount stage__amount--live" id="conv">≈ 4 133,49 ₽</span>
+				</p>
+
+				<div class="currencies" role="tablist" aria-label="Target currency">
+					<button type="button" role="tab" data-cur="RUB" aria-selected="true"><span class="currencies__sign">₽</span><span class="currencies__code">RUB</span></button>
+					<button type="button" role="tab" data-cur="USD" aria-selected="false"><span class="currencies__sign">$</span><span class="currencies__code">USD</span></button>
+					<button type="button" role="tab" data-cur="EUR" aria-selected="false"><span class="currencies__sign">€</span><span class="currencies__code">EUR</span></button>
+					<button type="button" role="tab" data-cur="KZT" aria-selected="false"><span class="currencies__sign">₸</span><span class="currencies__code">KZT</span></button>
+					<button type="button" role="tab" data-cur="GBP" aria-selected="false"><span class="currencies__sign">£</span><span class="currencies__code">GBP</span></button>
+					<button type="button" role="tab" data-cur="JPY" aria-selected="false"><span class="currencies__sign">¥</span><span class="currencies__code">JPY</span></button>
+				</div>
+
+				<div class="hero__actions" data-intro>
+					<a class="btn btn--primary" href="https://github.com/ILASKERI/steam-currency-converter/releases/latest">
+						<svg class="i" aria-hidden="true"><use href="#i-down"/></svg><span>Download</span>
+					</a>
+					<a class="btn btn--ghost" href="https://github.com/ILASKERI/steam-currency-converter" target="_blank" rel="noopener">
+						<svg class="i i--fill" aria-hidden="true"><use href="#i-github"/></svg><span>Source on GitHub</span>
+					</a>
+				</div>
+
+				<p class="hero__fine" data-intro>Free and open source under GPL‑3.0. Needs Steam with <a href="https://millennium.patch.sc/">Millennium</a>. The demo starts from the game's US list price, with no sale; the conversion is at a sample rate. Steam's own prices differ by region.</p>
+			</div>
+
+		</div>
+	</section>
+
+	<!-- ============================== the point ============================== -->
+	<!-- Three facts, set as prose-scale statements with no boxes around them. -->
+
+	<section class="points" id="how">
+		<div class="wrap points__grid">
+
+			<article class="point" data-reveal>
+				<h2>On <em class="kw">every</em> page</h2>
+				<p>Store, cart, wishlist, your account. Wherever Steam prints a price, the converted one appears next to it, in the plugin's own light blue.</p>
+				<div class="sample" aria-hidden="true">
+					<span class="sample__row"><span class="sample__game">Hollow Knight</span><span class="sample__price">$14.99 <b>≈ 1 239,47 ₽</b></span></span>
+					<span class="sample__row"><span class="sample__game">ELDEN RING</span><span class="sample__price">$59.99 <b>≈ 4 960,35 ₽</b></span></span>
+					<span class="sample__row"><span class="sample__game">Stardew Valley</span><span class="sample__price">$14.99 <b>≈ 1 239,47 ₽</b></span></span>
+				</div>
+			</article>
+
+			<article class="point" data-reveal data-delay="0.1">
+				<h2>Switch in a <em class="kw">keystroke</em></h2>
+				<p>Press <kbd>Alt</kbd><kbd>C</kbd> anywhere in the client. Pick a currency, change the display mode, or turn conversion off. The panel remembers where you left it.</p>
+				<figure class="shot">
+					<img src="panel.png" width="320" height="467" alt="The Alt+C quick panel of Steam Currency Converter with the list of currencies" loading="lazy">
+				</figure>
+			</article>
+
+			<article class="point" data-reveal data-delay="0.2">
+				<h2>Your wallet, <em class="kw">too</em></h2>
+				<p>The balance next to your avatar is converted along with the store. And a new release is one click away in the panel.</p>
+				<div class="wallet" aria-hidden="true">
+					<span class="wallet__label">Wallet balance</span>
+					<span class="wallet__sum"><s>12 450 ₸</s> <b>≈ 2 199,32 ₽</b></span>
+				</div>
+			</article>
+
+		</div>
+	</section>
+
+	<!-- ============================== spending ============================== -->
+	<!-- A wide, quiet section: the ring on the left, the words on the right. -->
+
+	<section class="spend" id="spend">
+		<div class="wrap spend__grid">
+
+			<figure class="ring" data-reveal="zoom">
+				<svg class="donut" viewBox="0 0 320 320" width="300" height="300" role="img" aria-label="Example spending summary: 1 842 transactions since 2016">
+					<circle class="donut-track" cx="160" cy="160" r="80"/>
+					<circle class="donut-seg seg-games"  cx="160" cy="160" r="80"/>
+					<circle class="donut-seg seg-ingame" cx="160" cy="160" r="80"/>
+					<circle class="donut-seg seg-gifts"  cx="160" cy="160" r="80"/>
+					<text class="donut-total" x="160" y="158" text-anchor="middle">$1 962</text>
+					<text class="donut-sub" x="160" y="182" text-anchor="middle">1 842 transactions</text>
+					<text class="donut-since" x="160" y="200" text-anchor="middle">since 2016</text>
+				</svg>
+				<figcaption class="legend">
+					<span><i class="sw sw-games"></i>Games &amp; DLC</span>
+					<span><i class="sw sw-ingame"></i>In-game purchases</span>
+					<span><i class="sw sw-gifts"></i>Gifts</span>
+				</figcaption>
+				<figcaption class="legend__note">Example data, in US dollars. Your real numbers never leave your Steam client.</figcaption>
+			</figure>
+
+			<div class="spend__copy" data-reveal>
+				<p class="tag-beta">Beta</p>
+				<h2 class="h2">Know what<br>you've <em class="kw">spent</em></h2>
+				<p class="lead">A summary on top of your purchase history: the total, split by games, in-game purchases and gifts. Filter by year, or load the whole history in one click.</p>
+				<ul class="ticks">
+					<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>The total, split by category</li>
+					<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Filter by year, or all time</li>
+					<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Loads the entire history at once</li>
+				</ul>
+			</div>
+
+		</div>
+	</section>
+
+	<!-- ============================== install ============================== -->
+
+	<section class="install" id="install">
+		<div class="wrap">
+			<div class="install__card" data-reveal="zoom">
+				<div class="install__main">
+					<h2 class="h2">Up and running<br>in a <em class="kw">minute</em></h2>
+					<ol class="steps">
+						<li><span class="steps__num">1</span><span class="steps__text">Download the plugin from <a href="https://github.com/ILASKERI/steam-currency-converter/releases/latest">Releases</a> and unpack it.</span></li>
+						<li><span class="steps__num">2</span><span class="steps__text">Copy the folder into your Millennium <code>plugins</code> directory.</span></li>
+						<li><span class="steps__num">3</span><span class="steps__text">Restart Steam, enable the plugin in Millennium&nbsp;Settings, then restart the client once&nbsp;more.</span></li>
+					</ol>
+					<ul class="paths">
+						<li><b>Windows</b><code>&lt;Steam&gt;\millennium\plugins\</code></li>
+						<li><b>Linux</b><code>~/.local/share/millennium/plugins/</code></li>
+					</ul>
+					<div class="install__actions">
+						<a class="btn btn--primary btn--lg" href="https://github.com/ILASKERI/steam-currency-converter/releases/latest">
+							<svg class="i" aria-hidden="true"><use href="#i-down"/></svg><span>Download the latest release</span>
+						</a>
+						<a class="btn btn--ghost" href="https://github.com/ILASKERI/steam-currency-converter/releases" target="_blank" rel="noopener">All versions</a>
+					</div>
+				</div>
+				<ul class="install__notes">
+					<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Millennium 3.5.0 or newer</li>
+					<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>A checksum is published with&nbsp;every&nbsp;build</li>
+					<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Free and open&nbsp;source, GPL‑3.0</li>
+					<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Not affiliated with Valve or Steam</li>
+				</ul>
+			</div>
+		</div>
+	</section>
+
+	<!-- ============================== questions ============================== -->
+
+	<section class="faq" id="faq">
+		<div class="wrap wrap--narrow">
+			<h2 class="h2" data-reveal>Asked before <em class="kw">installing</em></h2>
+			<div class="faq__list" data-reveal>
+				<details class="qa">
+					<summary>Is this an official Valve product?<span class="qa__icon"></span></summary>
+					<div class="qa__body"><p>No. It is a third-party plugin for <a href="https://millennium.patch.sc/">Millennium</a>, built by one person. It is not affiliated with Valve or Steam, and it never touches your account. It only reads the prices already on the page and rewrites them in your client window.</p></div>
+				</details>
+				<details class="qa">
+					<summary>Where do the exchange rates come from?<span class="qa__icon"></span></summary>
+					<div class="qa__body"><p><a href="https://www.exchangerate-api.com/" target="_blank" rel="noopener">open.er-api.com</a>. They are fetched once a day and cached. If the service is unreachable, the plugin simply stops converting and the store keeps working as usual.</p></div>
+				</details>
+				<details class="qa">
+					<summary>Does it change what Steam charges me?<span class="qa__icon"></span></summary>
+					<div class="qa__body"><p>No. The plugin only displays a converted number next to the original. What you actually pay is always what Steam charges in your account currency. The converted price is an estimate at the market rate, not Steam's own exchange rate.</p></div>
+				</details>
+				<details class="qa">
+					<summary>Will I get banned for it?<span class="qa__icon"></span></summary>
+					<div class="qa__body"><p>It sends no requests to Steam and modifies nothing on Steam's servers. It is a different look for numbers already on your screen, the same way Millennium themes change how the client looks. It is still unofficial software, so you use it at your own judgment.</p></div>
+				</details>
+				<details class="qa">
+					<summary>Prices stopped converting. What do I do?<span class="qa__icon"></span></summary>
+					<div class="qa__body"><p>Make sure the plugin is enabled in Millennium Settings and that <code>open.er-api.com</code> is reachable (proxy, firewall). Then reload the store page. Logs are in <code>&lt;Steam&gt;\millennium\logs\</code> and <code>&lt;Steam&gt;\logs\webhelper_js.txt</code>.</p></div>
+				</details>
+			</div>
+		</div>
+	</section>
+
+</main>
+
+<footer class="foot">
+	<div class="wrap foot__inner">
+		<p class="foot__brand"><img class="brand__mark" src="favicon.svg" width="22" height="22" alt="">Steam Currency Converter</p>
+		<p>A plugin for <a href="https://millennium.patch.sc/">Millennium</a>. Not affiliated with Valve or Steam.</p>
+		<p class="foot__links">
+			<a href="https://github.com/ILASKERI/steam-currency-converter">Source</a>
+			<a href="https://github.com/ILASKERI/steam-currency-converter/issues">Issues</a>
+			<a href="https://github.com/ILASKERI/steam-currency-converter/releases">Releases</a>
+			<span>GPL‑3.0</span>
+		</p>
+	</div>
+</footer>
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+	<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11m0 0l-5-5m5 5l5-5M5 20h14"/></symbol>
+	<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+	<symbol id="i-github" viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol>
+</svg>
+
+<script src="app.js"></script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+</body>
+</html>

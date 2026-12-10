@@ -1,6 +1,7 @@
 # Steam Currency Converter
 
 [![EN](https://img.shields.io/badge/README-English-blue)](README.md)
+[![Website](https://img.shields.io/badge/Website-ilaskeri.github.io%2Fsteam--currency--converter-6cc5f5?logo=github&logoColor=white)](https://ilaskeri.github.io/steam-currency-converter/index.ru.html)
 [![Checksums](https://img.shields.io/badge/SHA--256-verified-brightgreen?logo=bitwarden&logoColor=white)](../../releases)
 [![Release](https://img.shields.io/github/v/release/ILASKERI/steam-currency-converter)](../../releases)
 [![License](https://img.shields.io/github/license/ILASKERI/steam-currency-converter)](LICENSE)

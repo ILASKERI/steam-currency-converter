@@ -368,6 +368,16 @@ kbd { margin: 0 2px; border: 1px solid var(--edge); }
 .donut-track { fill: none; stroke: rgba(255, 255, 255, .07); stroke-width: 30; }
 .donut-seg { fill: none; stroke-width: 30; stroke-linecap: butt; }
 .donut-total { fill: var(--bright); font-size: 32px; font-weight: 800; letter-spacing: normal; font-variant-numeric: tabular-nums; }
+/* The Russian page's figure is longer ("162 230 ₽" against "$1 962"), and the ring's clear
+   opening is only 122px across: at 32px the figure's box is 147px wide and reaches 19px into
+   the arc. Three lines have to share that opening, and every one is judged by the corners of
+   its box, because a wide line reaches the arc with its ends while its middle looks clear.
+   Each size and each depth of the captions was measured on the page. At 20px no depth keeps
+   all three lines inside with air; at 19px there is a range, and 19px with the captions at
+   y 186 and 204 (in the markup) is the roomiest of it: 3.3 / 9.6 / 4.0px to spare, and the
+   figure centred in the space above the captions with the same air above and below.
+   The figure is hung by its middle, not stood on its line, so that centring holds. */
+html[lang="ru"] .donut-total { font-size: 19px; dominant-baseline: central; }
 .donut-sub { fill: var(--ink); font-size: 13.5px; font-weight: 500; }
 .donut-since { fill: var(--mute); font-size: 13.5px; }
 

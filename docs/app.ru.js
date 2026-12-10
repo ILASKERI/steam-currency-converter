@@ -117,7 +117,11 @@ show('RUB', false);
 
 // --- 3. the donut draws itself when it scrolls into view -----------------------
 
-const DONUT_TOTAL = 1962;
+// The ring's example total is 1962 US dollars (the three shares: 1314.2 + 486.7 + 161.1).
+// On this page everything is tenge and rubles, so the ring says it in rubles: counted from
+// the same rates the hero converts with, and written the way a price is written.
+const DONUT_TOTAL_USD = 1962;
+const DONUT_TOTAL_RUB = Math.round(DONUT_TOTAL_USD * RATES.RUB);
 const DONUT_MS = 1100;
 const donut = document.querySelector('.donut');
 const totalEl = donut && donut.querySelector('.donut-total');
@@ -125,16 +129,16 @@ const segments = donut ? Array.from(donut.querySelectorAll('.donut-seg')) : [];
 const legendWrap = document.querySelector('.legend');
 const legend = legendWrap ? Array.from(legendWrap.children) : [];
 
-// U+202F NARROW NO-BREAK SPACE: the typographic thousands separator. A plain space here
-// was visually swallowed by the tight tracking of the figure; this one keeps its width.
-const nbsp = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202F');
 const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+
+// the figure as the page shows a ruble amount: the grouping and the sign of formatConverted
+const ringFigure = (n) => `${formatConverted(n, 'RUB')}`;
 
 function countUp() {
 	const start = performance.now();
 	const tick = (now) => {
 		const t = Math.min(1, (now - start) / DONUT_MS);
-		totalEl.textContent = `$${nbsp(Math.round(DONUT_TOTAL * easeOut(t)))}`;
+		totalEl.textContent = ringFigure(Math.round(DONUT_TOTAL_RUB * easeOut(t)));
 		if (t < 1) {
 			requestAnimationFrame(tick);
 		}
@@ -142,8 +146,11 @@ function countUp() {
 	requestAnimationFrame(tick);
 }
 
-if (donut) {
-	totalEl.textContent = REDUCED.matches ? `$${nbsp(DONUT_TOTAL)}` : '$0';
+// The ring is complete in the HTML, with its final figure. It is emptied only here, and only
+// when it is about to be counted up again; with reduced motion, or without this script, the
+// finished figure is what is seen.
+if (donut && !REDUCED.matches) {
+	totalEl.textContent = ringFigure(0);
 }
 
 // The ring is complete in the HTML. If the browser can watch for it and motion is allowed,

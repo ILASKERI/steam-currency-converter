@@ -397,7 +397,11 @@ html[lang="ru"] .donut-total { font-size: 19px; dominant-baseline: central; }
 .sw-ingame { background: #ffcf70; }
 .sw-gifts { background: #b060ff; }
 
-.tag-beta { display: inline-block; margin: 0 0 16px; padding: 4px 12px; border: 1px solid rgba(255, 138, 61, .5); border-radius: 999px; color: var(--spark); font-size: 12.5px; font-weight: 700; }
+/* The beta plate leads to the beta page, on each main page in its own language */
+.tag-beta { display: inline-flex; align-items: center; gap: 7px; margin: 0 0 16px; padding: 5px 13px; border: 1px solid rgba(255, 138, 61, .5); border-radius: 999px; color: var(--spark); font-size: 12.5px; font-weight: 700; transition: border-color .15s ease, background-color .15s ease, color .15s ease; }
+.tag-beta::after { content: "→"; font-weight: 600; transition: transform .2s var(--ease); }
+.tag-beta:hover { border-color: rgba(255, 138, 61, .85); background: rgba(255, 138, 61, .1); color: #ffa66b; }
+.tag-beta:hover::after { transform: translateX(3px); }
 
 .h2 { margin: 0 0 18px; color: var(--bright); font-size: clamp(32px, 4.2vw, 50px); line-height: 1.16; font-weight: 800; letter-spacing: normal; }
 .lead { margin: 0 0 28px; font-size: 18.5px; line-height: 1.6; color: var(--ink); max-width: 27em; }
@@ -472,6 +476,80 @@ html[lang="ru"] .donut-total { font-size: 19px; dominant-baseline: central; }
 .foot__links { display: flex; flex-wrap: wrap; gap: 6px 22px; }
 .foot a:hover { color: var(--ice); }
 
+/* ---------- the beta page ---------- */
+/* The version on a plate, and the feature itself working on example data. */
+
+.hero--beta { padding-bottom: 34px; }
+.hero--beta .hero__title { margin-bottom: 0; max-width: 17em; }
+.ver {
+	display: inline-flex; align-items: center;
+	margin-right: 12px; padding: 5px 13px;
+	border: 1px solid rgba(255, 138, 61, .5); border-radius: 999px;
+	color: var(--spark); font-size: 13px; font-weight: 700;
+}
+
+.demo { padding: 0 0 96px; }
+.stage--demo { max-width: 960px; padding: 30px 34px 34px; }
+
+.demo__bar { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-bottom: 24px; border-bottom: 1px solid var(--edge); }
+.demo__label { font-size: 12.5px; font-weight: 700; color: var(--mute); }
+
+.years { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.years button {
+	min-width: 52px; padding: 9px 13px;
+	border: 1px solid transparent; border-radius: 999px;
+	background: transparent;
+	color: var(--ink); font-family: inherit; font-size: 14px; font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+	transition: background-color .15s ease, color .15s ease, border-color .15s ease, transform .1s ease;
+}
+.years button:hover { color: var(--bright); background: rgba(255, 255, 255, .06); }
+.years button[aria-selected="true"] {
+	background: rgba(108, 197, 245, .16); border-color: rgba(108, 197, 245, .45); color: var(--bright);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 0 22px -6px rgba(108, 197, 245, .6);
+}
+.years button:active { transform: scale(.96); }
+.years button:last-child { margin-left: 6px; border-color: var(--edge); }
+
+.demo__body { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); align-items: center; gap: 24px 48px; padding-top: 26px; }
+.ring--demo .donut { cursor: pointer; }
+/* The demo's figure changes with the period and with the pointer, so it is given more room
+   than the one on the main page: at 32px "$1 962" came within 1.1px of the ring's inner edge,
+   and the longest caption of the demo ("In-game purchases", when that arc is under the
+   pointer) within 1.4px. At 30px both keep 3px and more. */
+.ring--demo .donut-total { font-size: 30px; }
+.ring--demo .donut-sub, .ring--demo .donut-since { font-size: 13px; }
+
+.cats { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.cats li {
+	display: grid; grid-template-columns: 12px minmax(0, 1fr) auto 52px; align-items: baseline; gap: 12px;
+	padding: 14px 10px;
+	border-bottom: 1px solid var(--edge);
+	font-size: 16px; color: var(--ink);
+	transition: opacity .2s ease, background-color .15s ease;
+}
+.cats li:last-child { border-bottom: 0; }
+.cats .sw { width: 12px; height: 12px; vertical-align: baseline; }
+.cats__name { font-weight: 600; color: var(--bright); }
+.cats__sum { font-weight: 800; color: var(--bright); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cats__pct { font-size: 14px; font-weight: 600; color: var(--mute); text-align: right; font-variant-numeric: tabular-nums; }
+.cats.has-hot li:not(.is-hot) { opacity: .38; }
+.cats li.is-hot { background: rgba(255, 255, 255, .045); }
+.cats li.is-hot .cats__pct { color: var(--bright); }
+
+.demo__tx { margin: 16px 10px 0; font-size: 14.5px; color: var(--mute); }
+.demo__tx b { color: var(--bright); font-weight: 800; font-variant-numeric: tabular-nums; }
+.demo__fine { max-width: 44em; margin: 26px auto 0; text-align: center; font-size: 13px; color: var(--mute); }
+
+.h2--section { margin-bottom: 44px; }
+.points--beta { padding-top: 10px; }
+.points__grid--three { margin-top: 64px; }
+.points--beta q { color: var(--bright); font-weight: 700; quotes: "\201C" "\201D"; }
+.install__back { margin: 0 0 28px; max-width: 34em; font-size: 15px; line-height: 1.55; color: var(--mute); }
+.install__back a { color: var(--ink); text-decoration: underline; text-decoration-color: rgba(185, 200, 217, .35); }
+.install__notes a { color: var(--ice); }
+
 /* ---------- motion ---------- */
 /* Nothing here hides content on its own. Every hidden state sits behind the "js" class
    on <html> or behind a class that app.js sets itself, so the page is complete without JS. */
@@ -508,7 +586,10 @@ html[lang="ru"] .donut-total { font-size: 19px; dominant-baseline: central; }
 	.hero { padding-top: 60px; padding-bottom: 80px; }
 	.hero__title { margin-bottom: 52px; }
 	.points__grid { grid-template-columns: minmax(0, 1fr); gap: 56px; }
+	.points__grid--three { margin-top: 56px; }
 	.spend__grid { grid-template-columns: minmax(0, 1fr); gap: 48px; }
+	.demo__body { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+	.demo__side { max-width: 520px; margin: 0 auto; width: 100%; }
 	.spend { padding: 88px 0; }
 	.install { padding: 88px 0; }
 	.install__card { grid-template-columns: minmax(0, 1fr); }
@@ -528,6 +609,12 @@ html[lang="ru"] .donut-total { font-size: 19px; dominant-baseline: central; }
 	.nav__cta { gap: 0; }
 	.btn--sm { padding: 9px 16px; }
 	.stage { padding: 40px 18px 36px; border-radius: 24px; }
+	.stage--demo { padding: 22px 12px 26px; }
+	.years button { min-width: 46px; padding: 8px 10px; font-size: 13px; }
+	.demo__body { padding-top: 18px; }
+	.cats li { grid-template-columns: 12px minmax(0, 1fr) auto 44px; gap: 10px; padding: 12px 6px; font-size: 15px; }
+	.cats__pct { font-size: 13px; }
+	.demo__tx { margin-left: 6px; margin-right: 6px; }
 	.stage__from, .stage__to { flex-direction: column; align-items: center; gap: 6px; }
 	/* the widest price of the demo ("≈ 23 043,90 ₸") is 6.4 em wide. In the 312px a 390px
 	   phone leaves inside the pane that is a 48px figure, and 37px on a 320px phone.

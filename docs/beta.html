@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What's new in the beta — Steam Currency Converter</title>
+<meta name="description" content="The beta of Steam Currency Converter adds a spending summary to your purchase history: a ring with the total, a period selector, and one button that loads the whole history. Try the demo.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:title" content="What's new in the beta — Steam Currency Converter">
+<meta property="og:site_name" content="Steam Currency Converter">
+<meta property="og:description" content="A spending summary for your Steam purchase history: the total, split by category, for any year. Try the demo.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ilaskeri.github.io/steam-currency-converter/beta.html">
+<meta property="og:image" content="https://ilaskeri.github.io/steam-currency-converter/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Steam Currency Converter: a Steam price of $49.99 shown as about 4 133,49 rubles">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="beta.html">
+<link rel="alternate" hreflang="ru" href="beta.ru.html">
+<meta name="theme-color" content="#0b1220">
+<link rel="stylesheet" href="style.css">
+<script>
+	// The reveal classes are added here, before first paint, and only when JS runs.
+	// Without JavaScript nothing is ever hidden.
+	document.documentElement.classList.add('js');
+</script>
+</head>
+<body>
+
+<div class="backdrop" aria-hidden="true">
+	<i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i>
+	<b class="s1">$</b><b class="s2">€</b><b class="s3">¥</b><b class="s4">₽</b>
+	<b class="s5">₸</b><b class="s6">£</b><b class="s7">₹</b><b class="s8">₩</b>
+</div>
+
+<header class="nav" id="nav">
+	<div class="wrap nav__inner">
+		<a class="brand" href="index.html" aria-label="Steam Currency Converter, to the main page">
+			<img class="brand__mark" src="favicon.svg" width="26" height="26" alt="">
+			Steam Currency Converter
+		</a>
+		<nav class="nav__links" aria-label="Sections">
+			<a href="#demo">The demo</a>
+			<a href="#new">What's new</a>
+			<a href="#install">Try it</a>
+		</nav>
+		<div class="nav__cta">
+			<a class="nav__lang" href="beta.ru.html" lang="ru" hreflang="ru">Русский</a>
+			<a class="btn btn--primary btn--sm" href="https://github.com/ILASKERI/steam-currency-converter/releases/tag/v1.3.1-beta.1">
+				<svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Get the beta
+			</a>
+		</div>
+	</div>
+</header>
+
+<main id="top">
+
+	<!-- ============================== hero ============================== -->
+	<!-- The version on a plate, one sentence of what it is, and the demo right under it. -->
+
+	<section class="hero hero--beta">
+		<div class="wrap">
+
+			<p class="hero__kicker" data-intro>
+				<span class="ver" data-ver>v1.3.1-beta.1</span>
+				Pre-release. The stable version is not replaced by it.
+			</p>
+
+			<h1 class="hero__title">
+				<span class="line"><span class="line__in">Know what you've spent,</span></span>
+				<span class="line"><span class="line__in">year by <em class="kw">year</em>.</span></span>
+			</h1>
+
+		</div>
+	</section>
+
+	<!-- ============================== the demo ============================== -->
+	<!-- The feature itself, working, on example data: the same example the main page shows
+	     as one figure, here laid out by year so the period can be changed. -->
+
+	<section class="demo" id="demo">
+		<div class="wrap">
+
+			<div class="stage stage--demo" data-intro-stage>
+				<div class="demo__bar">
+					<span class="demo__label">Period</span>
+					<div class="years" id="years" role="tablist" aria-label="Period"></div>
+				</div>
+
+				<div class="demo__body">
+					<figure class="ring ring--demo">
+						<svg class="donut" id="donut" viewBox="0 0 320 320" width="300" height="300" role="img" aria-live="polite" aria-label="Example spending summary">
+							<circle class="donut-track" cx="160" cy="160" r="80"/>
+							<circle class="donut-seg seg-games"  data-cat="games"  cx="160" cy="160" r="80"/>
+							<circle class="donut-seg seg-ingame" data-cat="ingame" cx="160" cy="160" r="80"/>
+							<circle class="donut-seg seg-gifts"  data-cat="gifts"  cx="160" cy="160" r="80"/>
+							<text class="donut-total" id="demo-total" x="160" y="158" text-anchor="middle">$1 962</text>
+							<text class="donut-sub" id="demo-sub" x="160" y="182" text-anchor="middle">all time</text>
+							<text class="donut-since" id="demo-since" x="160" y="200" text-anchor="middle">since 2016</text>
+						</svg>
+						<figcaption class="legend__note">Example data. Move the pointer over an arc or a line to see that category.</figcaption>
+					</figure>
+
+					<div class="demo__side">
+						<ul class="cats" id="cats">
+							<li data-cat="games"><i class="sw sw-games"></i><span class="cats__name">Games &amp; DLC</span><b class="cats__sum" data-sum="games"></b><span class="cats__pct" data-pct="games"></span></li>
+							<li data-cat="ingame"><i class="sw sw-ingame"></i><span class="cats__name">In-game purchases</span><b class="cats__sum" data-sum="ingame"></b><span class="cats__pct" data-pct="ingame"></span></li>
+							<li data-cat="gifts"><i class="sw sw-gifts"></i><span class="cats__name">Gifts</span><b class="cats__sum" data-sum="gifts"></b><span class="cats__pct" data-pct="gifts"></span></li>
+						</ul>
+						<p class="demo__tx"><b id="demo-tx">1 842</b> transactions in the period</p>
+					</div>
+				</div>
+			</div>
+
+			<p class="demo__fine" data-intro>This demo runs on example data and works with the pointer and the keyboard. In the plugin the same summary is built from your own purchase history.</p>
+
+		</div>
+	</section>
+
+	<!-- ============================== what's new ============================== -->
+
+	<section class="points points--beta" id="new">
+		<div class="wrap">
+			<h2 class="h2 h2--section" data-reveal>What the beta <em class="kw">adds</em></h2>
+			<div class="points__grid">
+
+				<article class="point" data-reveal>
+					<h2>A summary at the top of your history</h2>
+					<p>Open your purchase history and the total is already there: a ring with the sum in the middle, split into games and DLC, in-game purchases and gifts. Refunds and other movements are left out: they are not spending.</p>
+				</article>
+
+				<article class="point" data-reveal data-delay="0.1">
+					<h2>Any year, or all time</h2>
+					<p>Pick a year and the ring, the sums and the count follow. The years come from your own history, so the list is never out of date.</p>
+				</article>
+
+				<article class="point" data-reveal data-delay="0.2">
+					<h2>One button loads everything</h2>
+					<p>Steam shows the history in pages. <q>Load all</q> turns them into one list, and the summary counts it whole. The icon in the panel shows how the loading is going.</p>
+				</article>
+
+			</div>
+			<div class="points__grid points__grid--three">
+
+				<article class="point" data-reveal>
+					<h2>A category under the pointer</h2>
+					<p>Rest the pointer on an arc or on its line: the arc steps forward, the others step back, and the sum in the middle becomes that category's.</p>
+				</article>
+
+				<article class="point" data-reveal data-delay="0.1">
+					<h2>What you saved on discounts</h2>
+					<p>Next to the breakdown: the difference between the full price and what you paid, for the chosen period.</p>
+				</article>
+
+				<article class="point" data-reveal data-delay="0.2">
+					<h2>In your currency</h2>
+					<p>Every sum starts in the currency of your account. With conversion on, the same figure appears next to it in the currency you chose.</p>
+				</article>
+
+			</div>
+		</div>
+	</section>
+
+	<!-- ============================== try it ============================== -->
+
+	<section class="install" id="install">
+		<div class="wrap">
+			<div class="install__card" data-reveal="zoom">
+				<div class="install__main">
+					<h2 class="h2">Try it, and go <em class="kw">back</em><br>if you like</h2>
+					<ol class="steps">
+						<li><span class="steps__num">1</span><span class="steps__text">Download the pre-release from <a href="https://github.com/ILASKERI/steam-currency-converter/releases/tag/v1.3.1-beta.1">its release page</a> and unpack it.</span></li>
+						<li><span class="steps__num">2</span><span class="steps__text">Replace the plugin folder in your Millennium <code>plugins</code> directory with the new one.</span></li>
+						<li><span class="steps__num">3</span><span class="steps__text">Restart Steam and open your purchase history.</span></li>
+					</ol>
+					<p class="install__back">To return to the stable version, install <a href="https://github.com/ILASKERI/steam-currency-converter/releases/latest">the latest release</a> the same way. The beta is a pre-release: the plugin's own updater does not offer it, and does not install it over itself.</p>
+					<div class="install__actions">
+						<a class="btn btn--primary btn--lg" href="https://github.com/ILASKERI/steam-currency-converter/releases/tag/v1.3.1-beta.1">
+							<svg class="i" aria-hidden="true"><use href="#i-down"/></svg><span>Download the beta</span>
+						</a>
+						<a class="btn btn--ghost" href="https://github.com/ILASKERI/steam-currency-converter/issues" target="_blank" rel="noopener">Report a problem</a>
+					</div>
+				</div>
+				<ul class="install__notes">
+					<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>The settings and the currency of the plugin are kept</li>
+					<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Stable users are not moved to the beta</li>
+					<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>A checksum is published with every build</li>
+					<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Found something? It helps most at <a href="https://github.com/ILASKERI/steam-currency-converter/issues" target="_blank" rel="noopener">Issues</a></li>
+				</ul>
+			</div>
+		</div>
+	</section>
+
+</main>
+
+<footer class="foot">
+	<div class="wrap foot__inner">
+		<p class="foot__brand"><img class="brand__mark" src="favicon.svg" width="22" height="22" alt="">Steam Currency Converter</p>
+		<p>A plugin for <a href="https://millennium.patch.sc/">Millennium</a>. Not affiliated with Valve or Steam.</p>
+		<p class="foot__links">
+			<a href="index.html">Main page</a>
+			<a href="https://github.com/ILASKERI/steam-currency-converter">Source</a>
+			<a href="https://github.com/ILASKERI/steam-currency-converter/releases">Releases</a>
+			<span>GPL‑3.0</span>
+		</p>
+	</div>
+</footer>
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+	<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11m0 0l-5-5m5 5l5-5M5 20h14"/></symbol>
+	<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+</svg>
+
+<script src="beta.js"></script>
+
+</body>
+</html>

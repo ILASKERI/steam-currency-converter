@@ -554,7 +554,10 @@ html[lang="ru"] .donut-total { font-size: 19px; dominant-baseline: central; }
 /* The versions, newest first. Each is a whole button: its number, whether it is a beta or
    the latest stable one, what it is about, and when it came out. */
 
-.vercards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; max-width: 900px; margin: 0 auto; text-align: left; }
+.vercards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; max-width: 900px; margin: 40px auto 0; text-align: left; }
+/* The title above ends with its last line: the cards begin 40px under it. That is air the
+   title's own margin does not give here (it is set to 0 for the beta page, where a pane
+   follows with padding of its own), and without it the last line stood 8px inside the cards. */
 .vercard {
 	display: flex; flex-direction: column; gap: 10px;
 	padding: 22px 24px 20px;

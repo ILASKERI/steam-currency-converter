@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>[object Object] — Steam Currency Converter</title>
+<meta name="description" content="Цены Steam и баланс вашего кошелька в выбранной валюте, по живому курсу.">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<meta property="og:title" content="[object Object] — Steam Currency Converter">
+<meta property="og:site_name" content="Steam Currency Converter">
+<meta property="og:description" content="Цены Steam и баланс вашего кошелька в выбранной валюте, по живому курсу.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ilaskeri.github.io/steam-currency-converter/whats-new/v1.0.0.ru.html">
+<meta property="og:image" content="https://ilaskeri.github.io/steam-currency-converter/card-ru.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Steam Currency Converter: a Steam price of 15 999 tenge shown as about 2 826,25 rubles">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="https://ilaskeri.github.io/steam-currency-converter/whats-new/v1.0.0.html">
+<link rel="alternate" hreflang="ru" href="https://ilaskeri.github.io/steam-currency-converter/whats-new/v1.0.0.ru.html">
+<meta name="theme-color" content="#0b1220">
+<link rel="stylesheet" href="../style.css">
+<script>
+	// The reveal classes are added here, before first paint, and only when JS runs.
+	// Without JavaScript nothing is ever hidden.
+	document.documentElement.classList.add('js');
+</script>
+</head>
+<body data-rate-usd-rub="82.686263">
+
+<div class="backdrop" aria-hidden="true">
+	<i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i>
+	<b class="s1">$</b><b class="s2">€</b><b class="s3">¥</b><b class="s4">₽</b>
+	<b class="s5">₸</b><b class="s6">£</b><b class="s7">₹</b><b class="s8">₩</b>
+</div>
+
+<header class="nav" id="nav">
+	<div class="wrap nav__inner">
+		<a class="brand" href="../index.ru.html" aria-label="Steam Currency Converter, на главную">
+			<img class="brand__mark" src="../favicon.svg" width="26" height="26" alt="">
+			Steam Currency Converter
+		</a>
+		<nav class="nav__links" aria-label="Разделы">
+<a href="#new">Что изменилось</a>
+			<a href="#install">Как поставить</a>
+		</nav>
+		<div class="nav__cta">
+			<a class="nav__lang" href="v1.0.0.html" lang="en" hreflang="en">English</a>
+			<a class="btn btn--primary btn--sm" href="https://github.com/ILASKERI/steam-currency-converter/releases/tag/v1.3.1-beta.1">
+				<svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Скачать бету
+			</a>
+		</div>
+	</div>
+</header>
+
+<main id="top">
+
+	<!-- ============================== hero ============================== -->
+	<!-- The version on a plate, one sentence of what it is. -->
+
+	<section class="hero hero--beta hero--short">
+		<div class="wrap">
+
+			<p class="hero__kicker" data-intro>
+				<span class="ver" data-ver>v1.0.0</span>
+				Стабильный релиз.
+			</p>
+
+			<h1 class="hero__title">
+				<span class="line"><span class="line__in">Первый релиз</span></span>
+			</h1>
+
+			<p class="hero__lede" data-intro>Цены Steam и баланс вашего кошелька в выбранной валюте, по живому курсу.</p>
+
+		</div>
+	</section>
+
+
+	<!-- ============================== what it changed ============================== -->
+
+	<section class="points points--beta points--plain" id="new">
+		<div class="wrap">
+			<h2 class="h2 h2--section" data-reveal>Новое после <em class="kw">v</em></h2>
+			<div class="points__grid">
+
+				<article class="point" data-reveal>
+					<h2>Цены в вашей валюте</h2>
+					<p>Цены магазина Steam пересчитываются в выбранную вами валюту: доллары, евро, рубли, тенге и другие.</p>
+				</article>
+
+				<article class="point" data-reveal>
+					<h2>Кошелёк тоже</h2>
+					<p>Баланс кошелька пересчитывается вместе с магазином.</p>
+				</article>
+
+				<article class="point" data-reveal>
+					<h2>Живой курс</h2>
+					<p>Курсы запрашиваются и кэшируются, так что пересчитанные цены не отстают от рынка.</p>
+				</article>
+
+				<article class="point" data-reveal>
+					<h2>Millennium 3.5.0 или новее</h2>
+					<p>Плагин для Millennium: распакуйте его в папку plugins, включите в настройках, перезапустите Steam.</p>
+				</article>
+			</div>
+		</div>
+	</section>
+
+	<!-- ============================== try it ============================== -->
+
+	<section class="install" id="install">
+		<div class="wrap">
+			<div class="install__card" data-reveal="zoom">
+				<div class="install__main">
+					<h2 class="h2"><em class="kw">Поставить</em> эту версию</h2>
+					<ol class="steps">
+						<li><span class="steps__num">1</span><span class="steps__text">Скачайте релиз <a href="https://github.com/ILASKERI/steam-currency-converter/releases/tag/v1.0.0">со своей страницы</a> и распакуйте.</span></li>
+						<li><span class="steps__num">2</span><span class="steps__text">Замените папку плагина в каталоге Millennium <code>plugins</code> на новую.</span></li>
+						<li><span class="steps__num">3</span><span class="steps__text">Перезапустите Steam, включите плагин в настройках Millennium и перезапустите ещё раз.</span></li>
+					</ol>
+					<div class="install__actions">
+						<a class="btn btn--primary btn--lg" href="https://github.com/ILASKERI/steam-currency-converter/releases/tag/v1.0.0">
+							<svg class="i" aria-hidden="true"><use href="#i-down"/></svg><span>Скачать v1.0.0</span>
+						</a>
+						<a class="btn btn--ghost" href="../whats-new.ru.html">Все версии</a>
+					</div>
+				</div>
+				<ul class="install__notes">
+					<li><svg class="i" aria-hidden="true"><use href="#i-check"/></svg>Нашли что-то? Лучше всего написать в <a href="https://github.com/ILASKERI/steam-currency-converter/issues" target="_blank" rel="noopener">Issues</a></li>
+				</ul>
+			</div>
+		</div>
+	</section>
+
+</main>
+
+<footer class="foot">
+	<div class="wrap foot__inner">
+		<p class="foot__brand"><img class="brand__mark" src="../favicon.svg" width="22" height="22" alt="">Steam Currency Converter</p>
+		<p>Плагин для <a href="https://millennium.patch.sc/">Millennium</a>. Не связано с Valve и Steam.</p>
+		<p class="foot__links">
+			<a href="../index.ru.html">Главная</a>
+			<a href="https://github.com/ILASKERI/steam-currency-converter">Исходный код</a>
+			<a href="https://github.com/ILASKERI/steam-currency-converter/releases">Релизы</a>
+			<span>GPL‑3.0</span>
+		</p>
+	</div>
+</footer>
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+	<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11m0 0l-5-5m5 5l5-5M5 20h14"/></symbol>
+	<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+</svg>
+<script src="../whatsnew-page.js"></script>
+</body>
+</html>

@@ -14,7 +14,7 @@
 
 ## 💡 About
 
-Steam shows every price in your account's currency, and only in it. If your account is in tenge but you think in rubles, you end up converting every price in your head.
+Steam shows every price in your account's currency, and only in it. If you think in another one, you end up converting every price in your head.
 
 **Steam Currency Converter** does it for you: next to each price it shows the same amount in the currency of your choice. In the store, in the cart, in the wishlist, in your wallet. Download it, drop the folder in place, restart Steam — and every price is in your currency.
 
@@ -53,13 +53,13 @@ Steam shows every price in your account's currency, and only in it. If your acco
 | Held funds | The part of your balance that's on hold, converted too |
 
 **Two display modes:**
-- **Next to the price** — `19 999₸ ≈ 3 532 ₽`
-- **Instead of the price** — `3 532 ₽`
+- **Next to the price** — `€ 45,94 ≈ $49.99`
+- **Instead of the price** — `$49.99`
 
 **Also:**
 - **Alt+C panel** — currency, display mode and an on/off switch, one keystroke away. Drag it wherever you like; it stays there
 - **Rate under the pointer** — hover a converted price to see the rate it was converted at
-- **49 currencies** — from the ruble and the tenge to the won and the baht
+- **49 currencies** — US dollars, euros, yen, won, and 45 more
 - **English and Russian** — the plugin follows the language of your Steam client
 - **Self-update** — a new version installs with one click right in the panel
 

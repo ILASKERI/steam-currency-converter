@@ -1,78 +1,169 @@
-# Steam Currency Converter
+<div align="center">
 
-[![EN](https://img.shields.io/badge/README-English-blue)](README.md)
-[![Website](https://img.shields.io/badge/Website-ilaskeri.github.io%2Fsteam--currency--converter-6cc5f5?logo=github&logoColor=white)](https://ilaskeri.github.io/steam-currency-converter/index.ru.html)
-[![Checksums](https://img.shields.io/badge/SHA--256-verified-brightgreen?logo=bitwarden&logoColor=white)](../../releases)
-[![Release](https://img.shields.io/github/v/release/ILASKERI/steam-currency-converter)](../../releases)
-[![License](https://img.shields.io/github/license/ILASKERI/steam-currency-converter)](LICENSE)
-[![Stars](https://img.shields.io/github/stars/ILASKERI/steam-currency-converter)](../../stargazers)
+<img src="https://ilaskeri.github.io/steam-currency-converter/favicon.svg" width="96" height="96" alt="Steam Currency Converter"/>
 
-Плагин для [Millennium](https://github.com/SteamClientHomebrew/Millennium), который показывает цены магазина Steam и баланс кошелька в выбранной вами валюте.
+<h1>Steam Currency Converter</h1>
 
-Если ваш аккаунт в тенге, евро, рублях или любой другой валюте — плагин конвертирует всё в удобную: доллары, рубли, евро и ещё 40+ валют, по актуальным курсам.
+<p><b>Одна цена — в вашей валюте</b></p>
 
-## Что конвертируется
+[![Release](https://img.shields.io/github/v/release/ILASKERI/steam-currency-converter?style=flat-square&color=3b82f6&label=версия)](https://github.com/ILASKERI/steam-currency-converter/releases/latest) [![Downloads](https://img.shields.io/github/downloads/ILASKERI/steam-currency-converter/total?style=flat-square&color=22c55e&label=скачиваний)](https://github.com/ILASKERI/steam-currency-converter/releases) [![Beta](https://img.shields.io/badge/бета-v1.3.1--beta.1-ff8a3d?style=flat-square)](https://ilaskeri.github.io/steam-currency-converter/whats-new.ru.html) [![Website](https://img.shields.io/badge/сайт-ilaskeri.github.io-6cc5f5?style=flat-square&logo=github&logoColor=white)](https://ilaskeri.github.io/steam-currency-converter/index.ru.html) [![License](https://img.shields.io/badge/лицензия-GPL_3.0-blue?style=flat-square)](LICENSE) [![English](https://img.shields.io/badge/README-English-9ca3af?style=flat-square)](README.md)
+
+</div>
+
+---
+
+## 💡 О проекте
+
+Steam показывает цены в валюте вашего аккаунта — и только в ней. Если аккаунт в тенге, а вы считаете в рублях, каждую цену приходится пересчитывать в голове.
+
+**Steam Currency Converter** делает это за вас: рядом с ценой появляется та же сумма в валюте, которую вы выбрали. В магазине, в корзине, в списке желаемого, в кошельке. Скачали, положили папку, перезапустили Steam — и цены в вашей валюте.
+
+> [!NOTE]
+> **От автора:** я сделал этот плагин для себя и для друзей, чтобы не пересчитывать цены в голове. Плагин бесплатный, код открыт — пользуйтесь.
+
+---
+
+## 📥 Скачать
+
+<div align="center">
+
+| Версия | Что это | Ссылка |
+|:---:|:---|:---:|
+| ✅ **Стабильная** | Для всех. Обновляется сама | **[Скачать v1.3.0](https://github.com/ILASKERI/steam-currency-converter/releases/latest)** |
+| 🧪 **Бета** | Новая сводка трат. Только руками | **[v1.3.1-beta.1](https://github.com/ILASKERI/steam-currency-converter/releases/tag/v1.3.1-beta.1)** |
+
+[Все версии и что в них изменилось →](https://ilaskeri.github.io/steam-currency-converter/whats-new.ru.html)
+
+</div>
+
+### 📋 Что нужно
+
+- **Steam** с [Millennium](https://millennium.patch.sc/) **3.5.0 или новее**
+- **Windows или Linux**
+
+---
+
+## ✨ Что умеет
 
 | Где | Что |
 |---|---|
-| Страницы магазина Steam (в клиенте) | Цены игр, DLC, скидки, корзина, список желаемого |
-| Шапка клиента Steam | Баланс кошелька рядом с аватаркой |
-| Страница истории покупок | Сводка трат с разбивкой по годам |
+| Страницы игр и DLC | Цена без скидки и со скидкой |
+| Корзина и список желаемого | Каждая цена в списке |
+| Шапка клиента | Баланс кошелька рядом с аватаром |
+| Удержанные суммы | Часть баланса, которую Steam держит, — тоже пересчитывается |
 
-Два режима отображения:
+**Два режима показа:**
+- **Рядом с ценой** — `19 999₸ ≈ 3 532 ₽`
+- **Вместо цены** — `3 532 ₽`
 
-- **Рядом с оригиналом** — `190,45€ ≈ $224.14`
-- **Заменить цену** — `$224.14`
+**Ещё:**
+- **Панель Alt+C** — валюта, режим показа и включение пересчёта одним нажатием. Панель можно перетащить, она запомнит место
+- **Курс под указателем** — наведите на пересчитанную цену, увидите курс
+- **49 валют** — от рубля и тенге до вона и бата
+- **По-русски и по-английски** — язык как у вашего клиента Steam
+- **Самообновление** — новая версия ставится одной кнопкой в панели
 
-Дополнительно:
+Курсы берутся с [open.er-api.com](https://www.exchangerate-api.com/) и кэшируются на сутки.
 
-- **Быстрая панель Alt+C** (или летающая кнопка с символом валюты) — смена валюты, включение/выключение и режим отображения без захода в настройки. Перетаскивается, запоминает позицию
-- **Тултип с курсом** — наведи на конвертированную цену, увидишь использованный курс
-- **Сводка истории покупок** — блок сверху страницы истории: общая сумма, график-столбцы по годам в стиле Steam и кнопка «Загрузить ещё» одним кликом
-- **Проверка обновлений** — футер панели проверяет GitHub на новые релизы
-- Пара секретов, которые мы не будем спойлерить
+---
 
-Курсы валют берутся с [open.er-api.com](https://www.exchangerate-api.com/) и кэшируются на 24 часа. Язык интерфейса (RU/EN) подстраивается под язык клиента Steam.
+## 🛠 Установка
 
-## Требования
+1. **Скачайте** zip из [Releases](https://github.com/ILASKERI/steam-currency-converter/releases/latest) и распакуйте.
+2. **Найдите папку** `plugins` у Millennium:
+   - Windows: `<путь к Steam>\millennium\plugins\`
+   - Linux: `~/.local/share/millennium/plugins/`
+3. **Положите туда** папку `steam-currency-converter`, чтобы `plugin.json` лежал в `plugins\steam-currency-converter\plugin.json`.
+4. **Перезапустите Steam.**
+5. **Включите плагин:** Millennium Settings → Plugins → **Steam Currency Converter** → Save.
+6. **Перезапустите Steam ещё раз.**
 
-- Steam с установленным [Millennium](https://millennium.patch.sc/) **v3.5.0 или новее**
+> [!TIP]
+> Два перезапуска — это не ошибка. Первый нужен, чтобы Millennium увидел папку. Второй — чтобы включить плагин.
 
-## Установка (для пользователей)
+Откройте любую страницу игры — цены пересчитаны.
 
-1. Скачайте архив с плагином и распакуйте его.
-2. Найдите папку `plugins` вашего Millennium:
-   - **Windows:** `<путь к Steam>\millennium\plugins\` (например `C:\Program Files (x86)\Steam\millennium\plugins\`)
-   - **Linux:** `~/.local/share/millennium/plugins/`
-3. Скопируйте туда папку `steam-currency-converter` — так, чтобы файл `plugin.json` лежал по пути `plugins\steam-currency-converter\plugin.json`.
-4. Полностью перезапустите Steam.
-5. Откройте настройки Millennium → Плагины → включите **Steam Currency Converter** → нажмите Save.
-6. Ещё раз перезапустите Steam.
+---
 
-Готово! Откройте страницу любой игры в магазине — цены будут конвертироваться.
+## ⚙️ Настройки
 
-## Настройка
+Millennium Settings → Plugins → **Steam Currency Converter**:
 
-Откройте настройки Millennium → Плагины → **Steam Currency Converter**:
+- **Пересчитывать цены** — включено или выключено
+- **Валюта** — во что пересчитывать
+- **Режим показа** — рядом с ценой или вместо неё
 
-- **Конвертировать цены** — включить/выключить плагин
-- **Целевая валюта** — в какую валюту конвертировать (USD, EUR, RUB, KZT и др.)
-- **Режим отображения** — показывать конвертированную цену рядом с оригиналом или заменять её
+Настройки применяются сразу, Steam перезапускать не нужно.
 
-Настройки применяются на лету, перезапускать Steam не нужно (максимум — пара секунд).
+---
 
-## Сборка из исходников (для разработчиков)
+## ❓ Частые вопросы
 
-Нужен [Bun](https://bun.com/) >= 1.0.
+<details>
+<summary><b>Плагин меняет то, сколько с меня списывает Steam?</b></summary>
+
+Нет. Плагин показывает пересчитанную сумму рядом с исходной. Списывается ровно то, что насчитает Steam в валюте вашего аккаунта. Пересчёт — оценка по курсу обмена, а не внутренний курс Steam.
+</details>
+
+<details>
+<summary><b>За это не забанят?</b></summary>
+
+Плагин не отправляет запросов к Steam и ничего не меняет на его серверах. Это другой вид для чисел, которые уже на вашем экране. Но это неофициальное ПО — решение вы принимаете сами.
+</details>
+
+<details>
+<summary><b>Цены перестали пересчитываться</b></summary>
+
+Проверьте, что плагин включён в настройках Millennium и что открыт `open.er-api.com` (прокси, файрвол). Затем перезагрузите страницу магазина. Если сервис недоступен, пересчёт просто прекращается — магазин работает как обычно.
+</details>
+
+<details>
+<summary><b>Куда писать, если что-то не так</b></summary>
+
+В [Issues](https://github.com/ILASKERI/steam-currency-converter/issues). Приложите скриншот и напишите, какая у вас версия Steam и Millennium.
+</details>
+
+Логи плагина:
+- `<Steam>\millennium\logs\steam-currency-converter_log.log`
+- `<Steam>\logs\webhelper_js.txt` — строки с `[mcc]`
+
+---
+
+## 🧪 Бета
+
+В бете — новая сводка трат на странице истории покупок: кольцо с общей суммой, выбор года и одна кнопка, которая загружает всю историю.
+
+> [!WARNING]
+> Бета — предрелиз. Обновлятор её не предлагает и сам не ставит. Настройки плагина она сохраняет; вернуться на стабильную версию можно, поставив [последний релиз](https://github.com/ILASKERI/steam-currency-converter/releases/latest) так же, как в инструкции выше.
+
+[Что нового в бете и как её поставить →](https://ilaskeri.github.io/steam-currency-converter/whats-new/v1.3.1-beta.1.ru.html)
+
+---
+
+## 🛡 Безопасность
+
+> [!CAUTION]
+> Плагины для клиента вызывают вопросы. Отвечу прямо.
+
+- **Плагин только читает цены,** которые уже есть на странице, и подписывает рядом пересчитанные. Он не трогает ваш аккаунт и не отправляет ничего в Steam.
+- **Код открыт.** Всё, что делает плагин, можно прочитать в этом репозитории.
+- **К каждой сборке публикуется контрольная сумма** SHA-256 — файл можно сверить.
+- **Единственный внешний сервис** — open.er-api.com, откуда берутся курсы валют.
+
+---
+
+## 🧑‍💻 Разработчикам
+
+Нужен [Bun](https://bun.com/) 1.0 или новее.
 
 ```bash
-git clone <этот репозиторий>
+git clone https://github.com/ILASKERI/steam-currency-converter.git
 cd steam-currency-converter
 bun install
 bun run build
 ```
 
-Собранные файлы появятся в `.millennium/Dist/`. Скопируйте содержимое проекта (см. список ниже) в папку `plugins` Millennium:
+Сборка ложится в `.millennium/Dist/`. Чтобы поставить, скопируйте в папку `plugins`:
 
 ```
 steam-currency-converter/
@@ -81,28 +172,49 @@ steam-currency-converter/
 │   ├── main.lua
 │   └── rpc_functions.lua
 └── .millennium/Dist/
-    ├── index.js      # панель настроек + конвертер баланса (CDP)
-    └── webkit.js     # конвертер цен на страницах магазина
+    ├── index.js      # панель настроек и пересчёт кошелька
+    └── webkit.js     # пересчёт цен на страницах магазина
 ```
 
-После изменения Lua-файлов требуется полный перезапуск Steam; JS-бандлы подхватываются при перезагрузке интерфейса (или страницы магазина).
+Правки в Lua требуют полного перезапуска Steam. JS-сборки подхватываются при перезагрузке интерфейса.
 
-## Как это работает
+**Как это работает:**
+- **webkit-скрипт** встраивается в страницы магазина, находит текст с ценами и пересчитывает его по курсу от бэкенда.
+- **Lua-бэкенд** скачивает курсы, кэширует их и отдаёт по запросу.
+- **frontend-модуль** находит баланс кошелька в главном окне Steam и пересчитывает его.
 
-- **webkit-скрипт** внедряется в страницы магазина Steam, находит текстовые узлы с ценами и конвертирует их по курсам из бэкенда.
-- **Lua-бэкенд** скачивает курсы валют, кэширует их и отдаёт по запросу.
-- **Frontend-модуль** через Chrome DevTools Protocol находит элемент баланса кошелька в главном окне Steam и конвертирует его.
+Сторонние библиотеки и их лицензии — в [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
-## Устранение неполадок
+---
 
-- **Цены не конвертируются** — проверьте, что плагин включён в настройках Millennium и Steam был перезапущен после установки.
-- **Логи плагина:**
-  - Бэкенд: `<Steam>\millennium\logs\steam-currency-converter_log.log`
-  - Webkit/frontend: `<Steam>\logs\webhelper_js.txt` (строки с `[mcc]` и `[mcc-fe]`)
-- **Курсы не грузятся** — проверьте доступ к `open.er-api.com` (прокси/файрвол). При недоступности API плагин не сломает страницу — просто временно не будет конвертировать.
+## 📜 Лицензия
 
-## Лицензия
+**GPL-3.0**, автор — LASKER. Пользуйтесь, меняйте, распространяйте — производные проекты тоже должны быть открыты под GPL-3.0. Полный текст — в [LICENSE](LICENSE).
 
-Код плагина распространяется по лицензии **GPL-3.0** (автор — LASKER): можно свободно использовать, изменять и распространять, но производные проекты также должны быть открытыми под GPL-3.0 — закрыть код и продавать его «как свой» нельзя. Полный текст — в файле [LICENSE](LICENSE).
+> [!CAUTION]
+> ### Предлагайте изменения в оригинал
+>
+> Разрозненные версии вредят всем: пользователи путаются, какой плагин настоящий, обновления и исправления до них не доходят, а имя плагина размывается.
+>
+> **Есть идея, улучшение или найден баг — откройте Pull Request или напишите в Issues.** Я отвечаю всем, и стоящее изменение включу с указанием вашего авторства. Так ваш вклад увидят все пользователи.
+>
+> Код открыт под GPL-3.0. Если вы всё же делаете изменённую сборку, она должна оставаться честной к тем, кто её ставит:
+>
+> 1. **Не выдавайте её за оригинал.** Меняете код — назовите проект иначе. Имя **Steam Currency Converter**, его знак и промо-материалы принадлежат оригиналу.
+> 2. **Пометьте, что это не оригинал:** в заголовке окна и в «О программе» — `(fork of Steam Currency Converter by LASKER)`, а при первом запуске — уведомление, что сборка неофициальная.
+> 3. **Поменяйте идентификатор приложения**, чтобы изменённая версия не могла затереть оригинал и не обновлялась из этого репозитория.
+> 4. **Имя автора и название плагина** не используются для рекламы и сбора средств на другой проект.
+> 5. **Опубликовали сборку — опубликуйте и её исходный код.**
+>
+> <p align="center">
+> <a href="https://github.com/ILASKERI/steam-currency-converter/pulls"><img src="https://img.shields.io/badge/Предложить%20изменение-238636?style=for-the-badge&logo=github&logoColor=white" alt="Pull Request"/></a>
+> &nbsp;
+> <a href="https://github.com/ILASKERI/steam-currency-converter/issues"><img src="https://img.shields.io/badge/Написать%20о%20проблеме-26A5E4?style=for-the-badge&logo=github&logoColor=white" alt="Issues"/></a>
+> </p>
 
-Лицензии встроенных сторонних библиотек — в [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+---
+
+<div align="center">
+  <sub>Сделано для тех, кто считает в другой валюте</sub><br/>
+  <sub>v1.3.0 · 2026</sub>
+</div>

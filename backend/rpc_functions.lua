@@ -5,10 +5,41 @@ local json       = require("json")
 local fs         = require("fs")
 local utils      = require("utils")
 
-local RATES_URL = "https://open.er-api.com/v6/latest/USD"
+-- Sources of rates, in the order they are tried. All of them are per 1 USD, so the figures
+-- of one answer are never mixed with the figures of another. The primary one was once down
+-- for two days; the second is a CDN copy of another service and knows every currency of the plugin.
+local RATES_SOURCES = {
+	{
+		name = "open.er-api.com",
+		url = "https://open.er-api.com/v6/latest/USD",
+		-- the table of rates is under "rates", the keys are upper-case
+		get_rates = function(data)
+			return data.rates
+		end,
+	},
+	{
+		name = "jsdelivr currency-api",
+		url = "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json",
+		-- the table of rates is under "usd", the keys are lower-case: they are raised here
+		get_rates = function(data)
+			if type(data.usd) ~= "table" then
+				return nil
+			end
+			local out = {}
+			for code, rate in pairs(data.usd) do
+				if type(code) == "string" and type(rate) == "number" then
+					out[code:upper()] = rate
+				end
+			end
+			return out
+		end,
+	},
+}
+
 local CACHE_TTL = 24 * 3600
 
 local rates = nil
+local rates_source = nil
 local fetched_at = 0
 local last_attempt = 0
 local FETCH_COOLDOWN = 60
@@ -23,39 +54,43 @@ end
 
 local function fetch_rates(force)
 	local now = os.time()
-	-- don't hammer the API when offline: retry at most once per cooldown
+	-- don't hammer the sources when offline: retry at most once per cooldown
 	if not force and (now - last_attempt) < FETCH_COOLDOWN then
 		return rates ~= nil
 	end
 	last_attempt = now
 
-	local res, err = http.get(RATES_URL, {
-		headers = { ["Accept"] = "application/json" },
-		timeout = 15,
-		user_agent = "Mozilla/5.0 (Millennium steam-currency-converter)",
-	})
+	for _, source in ipairs(RATES_SOURCES) do
+		local res, err = http.get(source.url, {
+			headers = { ["Accept"] = "application/json" },
+			timeout = 15,
+			user_agent = "Mozilla/5.0 (Millennium steam-currency-converter)",
+		})
 
-	if not res then
-		logger:error("rates request failed: " .. tostring(err))
-		-- stale rates are better than nothing
-		return rates ~= nil
+		if not res then
+			logger:error("rates request to " .. source.name .. " failed: " .. tostring(err))
+		elseif res.status ~= 200 then
+			logger:error("rates request to " .. source.name .. " returned status " .. tostring(res.status))
+		else
+			local ok, data = pcall(json.decode, res.body)
+			if not ok or type(data) ~= "table" then
+				logger:error("failed to parse rates JSON from " .. source.name)
+			else
+				local parsed = source.get_rates(data)
+				if type(parsed) == "table" and count_rates(parsed) > 0 then
+					rates = parsed
+					rates_source = source.name
+					fetched_at = os.time()
+					logger:info("rates updated from " .. source.name .. ", " .. count_rates(parsed) .. " currencies")
+					return true
+				end
+				logger:error("no rates in the answer of " .. source.name)
+			end
+		end
 	end
 
-	if res.status ~= 200 then
-		logger:error("rates request returned status " .. tostring(res.status))
-		return rates ~= nil
-	end
-
-	local ok, data = pcall(json.decode, res.body)
-	if not ok or type(data) ~= "table" or type(data.rates) ~= "table" then
-		logger:error("failed to parse rates JSON")
-		return rates ~= nil
-	end
-
-	rates = data.rates
-	fetched_at = os.time()
-	logger:info("rates updated, " .. count_rates(rates) .. " currencies")
-	return true
+	-- every source failed: stale rates are better than nothing
+	return rates ~= nil
 end
 
 local function ensure_rates()

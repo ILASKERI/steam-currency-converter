@@ -24,6 +24,33 @@ let lastSettingsSig = '';
 let originalRaw = '';
 const rateCache: Map<string, number> = new Map();
 
+/**
+ * Finds the wallet balance in the header of the client, as a piece of page code.
+ *
+ * Steam renames the classes of the header at its updates: the balance used to be `.WalletBalance`,
+ * and is a hash-named div today. So the element is looked for by where it stands and not by how
+ * it is called: next to the avatar of the account, the last child of that block, holding a sum.
+ * The old class is tried first, for a client that still has it.
+ */
+const FIND_BALANCE = [
+	'(function(){',
+	'  var old = document.querySelector(".WalletBalance");',
+	'  if (old) return old;',
+	'  var holders = document.querySelectorAll("[class*=avatarHolder]");',
+	'  for (var i = 0; i < holders.length; i++) {',
+	'    var block = holders[i].parentElement;',
+	'    if (!block) continue;',
+	'    var kids = block.children;',
+	'    for (var k = kids.length - 1; k >= 0; k--) {',
+	'      var e = kids[k];',
+	'      if (e.children.length > 0 || e.tagName === "SVG") continue;',
+	'      if (/\\d/.test(e.textContent)) return e;',
+	'    }',
+	'  }',
+	'  return null;',
+	'})()',
+].join('\n');
+
 async function evalInMain(expression: string): Promise<any> {
 	try {
 		if (!cdpSessionId) {
@@ -161,9 +188,7 @@ async function applyBalance(original: string, settings: Settings): Promise<void>
 	}
 	if (parsed.currency === settings.targetCurrency) {
 		if (lastApplied && lastApplied !== original) {
-			await evalInMain(
-				`(function(){var e=document.querySelector('.WalletBalance');if(e){e.textContent=${JSON.stringify(original)}}})()`,
-			);
+			await evalInMain(`(function(){var e=${FIND_BALANCE};if(e){e.textContent=${JSON.stringify(original)}}})()`);
 		}
 		lastApplied = original;
 		return;
@@ -178,14 +203,12 @@ async function applyBalance(original: string, settings: Settings): Promise<void>
 		formatConverted(n * rate, settings.targetCurrency),
 	);
 	const applied = settings.displayMode === 'replace' ? converted : `${original} ≈ ${converted}`;
-	await evalInMain(
-		`(function(){var e=document.querySelector('.WalletBalance');if(e){e.textContent=${JSON.stringify(applied)}}})()`,
-	);
+	await evalInMain(`(function(){var e=${FIND_BALANCE};if(e){e.textContent=${JSON.stringify(applied)}}})()`);
 	lastApplied = applied;
 }
 
 async function balanceTick(): Promise<void> {
-	const cur = await evalInMain(`(document.querySelector('.WalletBalance')||{textContent:''}).textContent || ''`);
+	const cur = await evalInMain(`(function(){var e=${FIND_BALANCE};return (e ? e.textContent : "") || ""})()`);
 	if (cur === null || cur === '') {
 		return;
 	}
@@ -206,9 +229,7 @@ async function balanceTick(): Promise<void> {
 		}
 		lastSettingsSig = sig;
 		if (!settings.enabled) {
-			await evalInMain(
-				`(function(){var e=document.querySelector('.WalletBalance');if(e){e.textContent=${JSON.stringify(originalRaw)}}})()`,
-			);
+			await evalInMain(`(function(){var e=${FIND_BALANCE};if(e){e.textContent=${JSON.stringify(originalRaw)}}})()`);
 			lastApplied = '';
 		} else {
 			await applyBalance(originalRaw, settings);

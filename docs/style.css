@@ -619,7 +619,7 @@ html[lang="ru"] .donut-total { font-size: 19px; dominant-baseline: central; }
    Below that the name's text ran under the button. So there the button of the header gives
    way: every page has its download in its body. */
 @media (max-width: 445px) {
-	.nav .btn--sm[href*="v1.3.1-beta.1"] { display: none; }
+	.nav .btn--sm[href*="v1.3.2-beta.1"] { display: none; }
 }
 @media (max-width: 431px) {
 	.nav .btn--sm { display: none; }

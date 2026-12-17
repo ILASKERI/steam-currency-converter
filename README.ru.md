@@ -6,7 +6,7 @@
 
 <p><b>Одна цена — в вашей валюте</b></p>
 
-[![Release](https://img.shields.io/github/v/release/ILASKERI/steam-currency-converter?style=flat-square&color=3b82f6&label=версия)](https://github.com/ILASKERI/steam-currency-converter/releases/latest) [![Downloads](https://img.shields.io/github/downloads/ILASKERI/steam-currency-converter/total?style=flat-square&color=22c55e&label=скачиваний)](https://github.com/ILASKERI/steam-currency-converter/releases) [![Beta](https://img.shields.io/badge/бета-v1.3.1--beta.1-ff8a3d?style=flat-square)](https://ilaskeri.github.io/steam-currency-converter/whats-new.ru.html) [![Website](https://img.shields.io/badge/сайт-ilaskeri.github.io-6cc5f5?style=flat-square&logo=github&logoColor=white)](https://ilaskeri.github.io/steam-currency-converter/index.ru.html) [![License](https://img.shields.io/badge/лицензия-GPL_3.0-blue?style=flat-square)](LICENSE) [![English](https://img.shields.io/badge/README-English-9ca3af?style=flat-square)](README.md)
+[![Release](https://img.shields.io/github/v/release/ILASKERI/steam-currency-converter?style=flat-square&color=3b82f6&label=версия)](https://github.com/ILASKERI/steam-currency-converter/releases/latest) [![Downloads](https://img.shields.io/github/downloads/ILASKERI/steam-currency-converter/total?style=flat-square&color=22c55e&label=скачиваний)](https://github.com/ILASKERI/steam-currency-converter/releases) [![Beta](https://img.shields.io/badge/бета-v1.3.2--beta.1-ff8a3d?style=flat-square)](https://ilaskeri.github.io/steam-currency-converter/whats-new.ru.html) [![Website](https://img.shields.io/badge/сайт-ilaskeri.github.io-6cc5f5?style=flat-square&logo=github&logoColor=white)](https://ilaskeri.github.io/steam-currency-converter/index.ru.html) [![License](https://img.shields.io/badge/лицензия-GPL_3.0-blue?style=flat-square)](LICENSE) [![English](https://img.shields.io/badge/README-English-9ca3af?style=flat-square)](README.md)
 
 </div>
 
@@ -29,8 +29,8 @@ Steam показывает цены в валюте вашего аккаунт�
 
 | Версия | Что это | Ссылка |
 |:---:|:---|:---:|
-| ✅ **Стабильная** | Для всех. Обновляется сама | **[Скачать v1.3.0](https://github.com/ILASKERI/steam-currency-converter/releases/latest)** |
-| 🧪 **Бета** | Новая сводка трат. Только руками | **[v1.3.1-beta.1](https://github.com/ILASKERI/steam-currency-converter/releases/tag/v1.3.1-beta.1)** |
+| ✅ **Стабильная** | Для всех. Обновляется сама | **[Скачать v1.3.1](https://github.com/ILASKERI/steam-currency-converter/releases/latest)** |
+| 🧪 **Бета** | Новая сводка трат. Только руками | **[v1.3.2-beta.1](https://github.com/ILASKERI/steam-currency-converter/releases/tag/v1.3.2-beta.1)** |
 
 [Все версии и что в них изменилось →](https://ilaskeri.github.io/steam-currency-converter/whats-new.ru.html)
 
@@ -136,7 +136,7 @@ Millennium Settings → Plugins → **Steam Currency Converter**:
 > [!WARNING]
 > Бета — предрелиз. Обновлятор её не предлагает и сам не ставит. Настройки плагина она сохраняет; вернуться на стабильную версию можно, поставив [последний релиз](https://github.com/ILASKERI/steam-currency-converter/releases/latest) так же, как в инструкции выше.
 
-[Что нового в бете и как её поставить →](https://ilaskeri.github.io/steam-currency-converter/whats-new/v1.3.1-beta.1.ru.html)
+[Что нового в бете и как её поставить →](https://ilaskeri.github.io/steam-currency-converter/whats-new/v1.3.2-beta.1.ru.html)
 
 ---
 
@@ -216,5 +216,5 @@ steam-currency-converter/
 
 <div align="center">
   <sub>Сделано для тех, кто считает в другой валюте</sub><br/>
-  <sub>v1.3.0 · 2026</sub>
+  <sub>v1.3.1 · 2026</sub>
 </div>

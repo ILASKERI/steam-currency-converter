@@ -6,7 +6,7 @@
 
 <p><b>See every Steam price in your own currency</b></p>
 
-[![Release](https://img.shields.io/github/v/release/ILASKERI/steam-currency-converter?style=flat-square&color=3b82f6&label=version)](https://github.com/ILASKERI/steam-currency-converter/releases/latest) [![Downloads](https://img.shields.io/github/downloads/ILASKERI/steam-currency-converter/total?style=flat-square&color=22c55e&label=downloads)](https://github.com/ILASKERI/steam-currency-converter/releases) [![Beta](https://img.shields.io/badge/beta-v1.3.1--beta.1-ff8a3d?style=flat-square)](https://ilaskeri.github.io/steam-currency-converter/whats-new.html) [![Website](https://img.shields.io/badge/website-ilaskeri.github.io-6cc5f5?style=flat-square&logo=github&logoColor=white)](https://ilaskeri.github.io/steam-currency-converter/) [![License](https://img.shields.io/badge/license-GPL_3.0-blue?style=flat-square)](LICENSE) [![Русский](https://img.shields.io/badge/README-%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-red?style=flat-square)](README.ru.md)
+[![Release](https://img.shields.io/github/v/release/ILASKERI/steam-currency-converter?style=flat-square&color=3b82f6&label=version)](https://github.com/ILASKERI/steam-currency-converter/releases/latest) [![Downloads](https://img.shields.io/github/downloads/ILASKERI/steam-currency-converter/total?style=flat-square&color=22c55e&label=downloads)](https://github.com/ILASKERI/steam-currency-converter/releases) [![Beta](https://img.shields.io/badge/beta-v1.3.2--beta.1-ff8a3d?style=flat-square)](https://ilaskeri.github.io/steam-currency-converter/whats-new.html) [![Website](https://img.shields.io/badge/website-ilaskeri.github.io-6cc5f5?style=flat-square&logo=github&logoColor=white)](https://ilaskeri.github.io/steam-currency-converter/) [![License](https://img.shields.io/badge/license-GPL_3.0-blue?style=flat-square)](LICENSE) [![Русский](https://img.shields.io/badge/README-%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-red?style=flat-square)](README.ru.md)
 
 </div>
 
@@ -29,8 +29,8 @@ Steam shows every price in your account's currency, and only in it. If you think
 
 | Version | What it is | Link |
 |:---:|:---|:---:|
-| ✅ **Stable** | For everyone. Updates itself | **[Download v1.3.0](https://github.com/ILASKERI/steam-currency-converter/releases/latest)** |
-| 🧪 **Beta** | The new spending summary. Manual install | **[v1.3.1-beta.1](https://github.com/ILASKERI/steam-currency-converter/releases/tag/v1.3.1-beta.1)** |
+| ✅ **Stable** | For everyone. Updates itself | **[Download v1.3.1](https://github.com/ILASKERI/steam-currency-converter/releases/latest)** |
+| 🧪 **Beta** | The new spending summary. Manual install | **[v1.3.2-beta.1](https://github.com/ILASKERI/steam-currency-converter/releases/tag/v1.3.2-beta.1)** |
 
 [Every version and what changed →](https://ilaskeri.github.io/steam-currency-converter/whats-new.html)
 
@@ -136,7 +136,7 @@ The beta brings a new spending summary to the purchase history page: a ring with
 > [!WARNING]
 > The beta is a pre-release. The updater doesn't offer it and doesn't install it. Your plugin settings are kept; to go back to the stable version, install [the latest release](https://github.com/ILASKERI/steam-currency-converter/releases/latest) the same way as above.
 
-[What's new in the beta and how to install it →](https://ilaskeri.github.io/steam-currency-converter/whats-new/v1.3.1-beta.1.html)
+[What's new in the beta and how to install it →](https://ilaskeri.github.io/steam-currency-converter/whats-new/v1.3.2-beta.1.html)
 
 ---
 
@@ -216,5 +216,5 @@ Third-party licenses are listed in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSE
 
 <div align="center">
   <sub>Made for those who count in another currency</sub><br/>
-  <sub>v1.3.0 · 2026</sub>
+  <sub>v1.3.1 · 2026</sub>
 </div>

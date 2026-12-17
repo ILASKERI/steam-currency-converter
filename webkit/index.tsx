@@ -662,8 +662,15 @@ function plural(n: number, ru: string[], en: string[]): string {
 	return ru[2];
 }
 
-/** categorize a transaction row by the first line of its Steam type cell */
-function categorize(type: string): string {
+/** the three kinds of spending the summary counts */
+type Category = 'purchases' | 'gifts' | 'ingame';
+
+/**
+ * Say which kind of spending a transaction row is, by the first line of its Steam type cell.
+ * Null for everything that is not spending: a refund, a wallet top-up, a market transaction,
+ * anything else. The summary counts spending and nothing else, so such a row is passed by.
+ */
+function categorize(type: string): Category | null {
 	const s = type.toLowerCase();
 	// most specific first: "gift purchase" and "in-game purchase" also contain "purchase"
 	if (/gift|подар/.test(s)) {
@@ -675,26 +682,19 @@ function categorize(type: string): string {
 	if (/purchase|покупк/.test(s)) {
 		return 'purchases';
 	}
-	if (/refund|возврат/.test(s)) {
-		return 'refunds';
-	}
-	return 'other';
+	return null;
 }
 
-const CATEGORY_LABELS: Record<string, { ru: string; en: string }> = {
+const CATEGORY_LABELS: Record<Category, { ru: string; en: string }> = {
 	purchases: { ru: 'Игры и DLC', en: 'Games & DLC' },
 	gifts: { ru: 'Подарки', en: 'Gifts' },
 	ingame: { ru: 'Внутриигровые покупки', en: 'In-game purchases' },
-	refunds: { ru: 'Возвраты', en: 'Refunds' },
-	other: { ru: 'Прочее', en: 'Other' },
 };
 
-const CATEGORY_COLORS: Record<string, string> = {
+const CATEGORY_COLORS: Record<Category, string> = {
 	purchases: '#66c0f4',
 	gifts: '#ff751a',
 	ingame: '#ffcf70',
-	refunds: '#8f98a0',
-	other: '#7c8ea3',
 };
 
 async function buildHistorySummary(): Promise<void> {
@@ -731,7 +731,7 @@ async function buildHistorySummary(): Promise<void> {
 
 	const settings = getSettings();
 	// year -> category -> currency -> raw amount. Folded into native currency later.
-	const yearCatCur = new Map<string, Map<string, Map<string, number>>>();
+	const yearCatCur = new Map<string, Map<Category, Map<string, number>>>();
 	const yearSavingsByCur = new Map<string, Map<string, number>>();
 	const txCount = new Map<string, number>(); // year -> transaction count
 	let totalTxCount = 0;
@@ -740,8 +740,8 @@ async function buildHistorySummary(): Promise<void> {
 		const typeEl = tr.querySelector('.wht_type');
 		const type = (typeEl?.firstElementChild?.textContent ?? typeEl?.textContent ?? '').trim();
 		const cat = categorize(type);
-		if (cat === 'refunds' || cat === 'other') {
-			continue; // refunds are money back, misc isn't spending
+		if (!cat) {
+			continue; // not spending: a refund, a top-up, a market transaction, anything else
 		}
 		const dateText = (tr.querySelector('.wht_date')?.textContent ?? '').trim();
 		const year = dateText.match(/\d{4}/)?.[0];
@@ -755,7 +755,7 @@ async function buildHistorySummary(): Promise<void> {
 			continue;
 		}
 
-		const catMap = yearCatCur.get(year) ?? new Map<string, Map<string, number>>();
+		const catMap = yearCatCur.get(year) ?? new Map<Category, Map<string, number>>();
 		const curMap = catMap.get(cat) ?? new Map<string, number>();
 		curMap.set(parsed.currency, (curMap.get(parsed.currency) ?? 0) + parsed.amount);
 		catMap.set(cat, curMap);
@@ -800,11 +800,11 @@ async function buildHistorySummary(): Promise<void> {
 
 	// fold the whole nested map structure into native-currency numbers
 	const foldYearCats = async (
-		map: Map<string, Map<string, Map<string, number>>>,
-	): Promise<Map<string, Map<string, number>>> => {
-		const out = new Map<string, Map<string, number>>();
+		map: Map<string, Map<Category, Map<string, number>>>,
+	): Promise<Map<string, Map<Category, number>>> => {
+		const out = new Map<string, Map<Category, number>>();
 		for (const [year, cats] of map) {
-			const yearOut = new Map<string, number>();
+			const yearOut = new Map<Category, number>();
 			for (const [cat, curMap] of cats) {
 				let amount = 0;
 				for (const [cur, val] of curMap) {
@@ -850,7 +850,7 @@ async function buildHistorySummary(): Promise<void> {
 	const grandCurrency = nativeCurrency;
 
 	// all-time category totals
-	const allTimeCats = new Map<string, number>();
+	const allTimeCats = new Map<Category, number>();
 	for (const cats of years.values()) {
 		for (const [cat, val] of cats) {
 			allTimeCats.set(cat, (allTimeCats.get(cat) ?? 0) + val);
@@ -999,7 +999,7 @@ async function buildHistorySummary(): Promise<void> {
 
 	// what the ring and its centre show for the selected period
 	let view: { cats: Map<string, number>; total: number; caption: string; lineA: string; lineB: string } = {
-		cats: new Map<string, number>(),
+		cats: new Map<Category, number>(),
 		total: 0,
 		caption: '',
 		lineA: '',
@@ -1009,7 +1009,7 @@ async function buildHistorySummary(): Promise<void> {
 	const buildDonut = (): void => {
 		donutSvg.innerHTML = '';
 		let offset = 0;
-		const entries = [...view.cats.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+		const entries = [...view.cats.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]) as [Category, number][];
 		for (const [cat, val] of entries) {
 			const frac = view.total > 0 ? val / view.total : 0;
 			const arc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
@@ -1017,7 +1017,7 @@ async function buildHistorySummary(): Promise<void> {
 			arc.setAttribute('cy', '64');
 			arc.setAttribute('r', String(R));
 			arc.setAttribute('fill', 'none');
-			arc.setAttribute('stroke', CATEGORY_COLORS[cat] ?? '#7c8ea3');
+			arc.setAttribute('stroke', CATEGORY_COLORS[cat]);
 			arc.setAttribute('stroke-width', String(STROKE));
 			arc.setAttribute('stroke-dasharray', `${Math.max(0.5, frac * CIRC - GAP)} ${CIRC}`);
 			arc.style.setProperty('--rot', `${offset}deg`);
@@ -1033,7 +1033,7 @@ async function buildHistorySummary(): Promise<void> {
 
 	// hover an arc or its row: the arc lifts out, the rest steps back,
 	// and the centre switches to that category's sum
-	const highlightArc = (cat: string, on: boolean): void => {
+	const highlightArc = (cat: Category, on: boolean): void => {
 		for (const arc of donutSvg.querySelectorAll<SVGCircleElement>('circle')) {
 			const active = arc.dataset.cat === cat;
 			arc.classList.toggle('mcc-arc-dim', on && !active);
@@ -1042,12 +1042,12 @@ async function buildHistorySummary(): Promise<void> {
 		for (const row of infoPanel.querySelectorAll<HTMLElement>('.mcc-cat-row')) {
 			row.classList.toggle('mcc-cat-dim', on && row.dataset.cat !== cat);
 		}
-		centerValue.style.color = on ? CATEGORY_COLORS[cat] ?? '#66c0f4' : '';
+		centerValue.style.color = on ? CATEGORY_COLORS[cat] : '';
 		if (on) {
 			const labels = CATEGORY_LABELS[cat];
 			const val = view.cats.get(cat) ?? 0;
 			const pct = view.total > 0 ? Math.round((val / view.total) * 100) : 0;
-			renderCenter(val, labels ? t(labels.ru, labels.en) : cat, t(`${pct}% за период`, `${pct}% of the period`), '', false);
+			renderCenter(val, t(labels.ru, labels.en), t(`${pct}% за период`, `${pct}% of the period`), '', false);
 		} else {
 			renderCenter(view.total, view.caption, view.lineA, view.lineB, false);
 		}
@@ -1057,7 +1057,7 @@ async function buildHistorySummary(): Promise<void> {
 		const all = yearSel.value === 'all';
 		const tx = all ? totalTxCount : txCount.get(yearSel.value) ?? 0;
 		view = {
-			cats: all ? allTimeCats : years.get(yearSel.value) ?? new Map<string, number>(),
+			cats: all ? allTimeCats : years.get(yearSel.value) ?? new Map<Category, number>(),
 			total: all ? grand : yearTotals.get(yearSel.value) ?? 0,
 			caption: all ? t('за всё время', 'all time') : yearSel.value,
 			lineA: `${tx} ${plural(tx, ['транзакция', 'транзакции', 'транзакций'], ['transaction', 'transactions'])}`,
@@ -1075,18 +1075,18 @@ async function buildHistorySummary(): Promise<void> {
 		renderCenter(view.total, view.caption, view.lineA, view.lineB, true);
 
 		infoPanel.innerHTML = '';
-		const rows = [...view.cats.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+		const rows = [...view.cats.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]) as [Category, number][];
 		for (const [cat, val] of rows) {
 			const row = document.createElement('div');
 			row.className = 'mcc-cat-row';
 			row.dataset.cat = cat;
 			const dot = document.createElement('span');
 			dot.className = 'mcc-cat-dot';
-			dot.style.background = CATEGORY_COLORS[cat] ?? '#7c8ea3';
+			dot.style.background = CATEGORY_COLORS[cat];
 			const name = document.createElement('span');
 			name.className = 'mcc-cat-name';
 			const labels = CATEGORY_LABELS[cat];
-			name.textContent = labels ? t(labels.ru, labels.en) : cat;
+			name.textContent = t(labels.ru, labels.en);
 			const amountEl = document.createElement('span');
 			amountEl.className = 'mcc-cat-amount';
 			amountEl.textContent = money(val);
@@ -1107,9 +1107,13 @@ async function buildHistorySummary(): Promise<void> {
 		}
 	};
 
-	const hoveredArc = (e: Event): string | null => {
+	const hoveredArc = (e: Event): Category | null => {
 		const el = e.target;
-		return el instanceof SVGCircleElement ? el.dataset.cat ?? null : null;
+		if (!(el instanceof SVGCircleElement)) {
+		return null;
+	}
+	const cat = el.dataset.cat;
+	return cat === 'purchases' || cat === 'gifts' || cat === 'ingame' ? cat : null;
 	};
 	donutSvg.addEventListener('mouseover', (e) => {
 		const cat = hoveredArc(e);
